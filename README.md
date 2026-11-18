@@ -159,13 +159,74 @@ This is an **uncommon** product, though it overlaps with existing grant-finder t
 
 ## 15. Installation and Usage
 
-_To be completed once a first version exists._
+**Status:** walking skeleton. The complete flow works end to end with synthetic
+mock data. No AI model is connected yet; `agent/llm.py` defines the interface
+for the next iteration.
+
+### Local setup
+
+Requirements: Python 3.11 or 3.12.
 
 ```bash
-# install
-# configure sources
-# run
+python3.11 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env      # optional until the model wrapper is connected
+streamlit run app.py
 ```
+
+Open <http://localhost:8501>, click **Load example profile**, then **Start
+analysis**. The run pauses at the human checkpoint: change a verdict, edit a
+criterion or exclude an opportunity, add a one-line rationale, and click
+**Confirm and continue**. The final screen shows the report and offers Markdown
+and JSON downloads.
+
+### Headless check
+
+The smoke test proves the pause/resume flow without Streamlit:
+
+```bash
+python scripts/smoke_test.py
+```
+
+It runs the pipeline, verifies the pause at `checkpoint_1`, reloads the saved
+JSON, injects human decisions, and checks that the final report is exported.
+
+### Folder map
+
+```text
+agent/
+  state.py          # RunState and serializable sub-models
+  pipeline.py       # step functions and the runner (mock data)
+  llm.py            # model wrapper interface (not connected yet)
+app.py              # Streamlit UI (form, checkpoint, report)
+data/
+  runs/             # run JSON + Markdown exports (ignored by git)
+  cache/            # model/search cache for later (ignored by git)
+  demo_runs/        # cached runs for judge demo mode (later)
+docs/
+  ai_log.md         # AI tools and models used while building
+  AI Manifest.md    # summary table of AI usage
+scripts/
+  smoke_test.py     # headless end-to-end check
+requirements.txt
+.env.example
+```
+
+### What is mocked
+
+- Three synthetic funding opportunities with mock requirements and evidence.
+- The `extract` and `matching` steps use deterministic rules, not a model.
+- Deadlines, amounts and quotes are demo data and are labelled as such on
+  screen and in the exported report.
+- `agent/llm.py` intentionally raises `LLMNotConfiguredError` until the real
+  free-tier fallback chain is implemented.
+
+### Environment variables
+
+Copy `.env.example` to `.env`. Keys are only needed once the model wrapper is
+connected; the walking skeleton runs without them. `.env` is ignored by git.
+
 
 ## 16. Contributing and License
 
