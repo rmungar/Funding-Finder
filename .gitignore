@@ -25,7 +25,6 @@ share/python-wheels/
 .installed.cfg
 *.egg
 MANIFEST
-
 # PyInstaller
 #   Usually these files are written by a python script from a template
 #   before PyInstaller builds the exe, so as to inject date/other infos into it.
@@ -221,5 +220,21 @@ __marimo__/
 
 # Funding Finder - local secrets and run data
 *.key
-data/runs/
-data/cache/
+.env
+.dlt/secrets.toml
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+
+# local data and dlt cache
+.dlt_pipelines/
+data/
+*.duckdb
+*.duckdb.wal
+
+# dbt (no folder prefix, so it matches whatever your dbt folder is called)
+target/
+logs/
+dbt_packages/
+.user.yml

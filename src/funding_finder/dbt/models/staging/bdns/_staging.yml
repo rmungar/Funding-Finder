@@ -1,0 +1,28 @@
+version: 2
+
+models:
+  - name: stg_convocatorias
+    description: Una fila por convocatoria con tipos limpios y el flag `disponible`.
+    columns:
+      - name: numero_convocatoria
+        data_tests: [not_null, unique]
+      - name: disponible
+        data_tests: [not_null]
+  - name: stg_convocatorias_sectores
+    columns:
+      - name: numero_convocatoria
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_convocatorias')
+                field: numero_convocatoria
+  - name: stg_convocatorias_beneficiarios
+    columns:
+      - name: numero_convocatoria
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_convocatorias')
+                field: numero_convocatoria

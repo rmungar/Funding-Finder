@@ -1,0 +1,16 @@
+version: 2
+
+sources:
+  - name: bdns
+    schema: raw_bdns
+    description: Datos crudos cargados por dlt desde la API BDNS (no se modifican).
+    tables:
+      - name: convocatorias
+        columns:
+          - name: numero_convocatoria
+            data_tests: [not_null, unique]
+      - name: convocatorias__sectores
+      - name: convocatorias__tipos_beneficiarios
+      - name: cat_sectores
+      - name: cat_regiones
+      - name: cat_beneficiarios
