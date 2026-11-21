@@ -48,17 +48,15 @@ def api_date(d: date) -> str:
     return d.strftime("%d/%m/%Y")
 
 
-def is_open(record: Dict[str, Any], today: date) -> Optional[bool]:
-    """True/False si se puede deducir; None si el registro no trae datos de plazo."""
-    abierto = record.get("abierto")
-    if abierto is False:
-        return False
+PENDING_PLAZO_DAYS = 90
+
+def is_open(record: Dict[str, Any], today: date) -> bool:
     fin = parse_date(record.get("fechaFinSolicitud"))
     if fin is not None:
         return fin >= today
-    if abierto is True:
-        return True
-    return None
+    # No deadline published yet: keep refreshing while the call is recent
+    rec = parse_date(record.get("fechaRecepcion"))
+    return rec is not None and (today - rec).days <= PENDING_PLAZO_DAYS
 
 
 def build_record(client: BDNSClient, num: str,
