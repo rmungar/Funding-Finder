@@ -46,7 +46,11 @@ def run_dbt() -> None:
                          "Ajusta BDNS_DBT_DIR en el .env.")
     env = {**os.environ, "BDNS_DUCKDB_PATH": str(DB_PATH)}
     subprocess.run(
-        ["dbt", "build", "--project-dir", str(DBT_DIR), "--profiles-dir", str(DBT_DIR)],
+        [
+            "dbt", "build", "--select",
+            "path:models/staging/bdns", "convocatorias_vigentes", "source:bdns",
+            "--project-dir", str(DBT_DIR), "--profiles-dir", str(DBT_DIR),
+        ],
         check=True, env=env, cwd=DBT_DIR,
     )
 

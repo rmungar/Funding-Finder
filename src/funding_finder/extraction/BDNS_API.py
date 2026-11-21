@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 bdns_fetch.py - Client/CLI for the public BDNS / SNPSAP REST API
 (Base de Datos Nacional de Subvenciones - infosubvenciones.es).

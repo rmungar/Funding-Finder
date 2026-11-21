@@ -240,3 +240,5 @@ dbt_packages/
 .user.yml
 
 *.duckdb
+out_eu.csv
+out.csv
