@@ -61,7 +61,7 @@ jobs:
           args=(-v)
           [ -n "$MAX_ITEMS" ] && args+=(--max-items "$MAX_ITEMS")
           [ "$SKIP_DBT" = "true" ] && args+=(--skip-dbt)
-          python run_weekly.py "${args[@]}"
+          python main.py "${args[@]}"
 
       # Se guarda justo después del pipeline: si el export falla, el estado no se pierde
       - name: Guardar estado
@@ -84,6 +84,12 @@ jobs:
               TO 'export/convocatorias_vigentes_bdns.parquet'
               (FORMAT PARQUET, COMPRESSION ZSTD)
           """)
+          con2 = duckdb.connect("data/eu_funding.duckdb, read_only = True)
+          con2.execute("""
+              COPY(SELECT * FROM staging.stg_eu_opportunities)
+              TO 'export/oportunidades_euft.parquet'
+              (FORMAT PARQUET, COMPRESSION ZSTD)
+          """)
           PY
 
       - name: Publicar Parquet en Hugging Face
@@ -99,11 +105,15 @@ jobs:
           repo = os.environ["HF_REPO"]
           api = HfApi(token=os.environ["HF_TOKEN"])
           api.create_repo(repo, repo_type="dataset", exist_ok=True)
-          api.upload_file(
-              path_or_fileobj="export/convocatorias_vigentes_bdns.parquet",
-              path_in_repo="convocatorias_vigentes_bdns.parquet",
-              repo_id=repo,
-              repo_type="dataset",
-              commit_message=f"Actualización semanal (run {os.environ['GITHUB_RUN_ID']})",
+          api.create_commit(
+            repo_id="tu-usuario/bdns-convocatorias",
+            repo_type="dataset",
+            operations=[
+                CommitOperationAdd("convocatorias_vigentes_bdns.parquet",
+                                   "export/convocatorias_vigentes_bdns.parquet"),
+                CommitOperationAdd("snapshots/opportunitites_euft.parquet",
+                                   "export/oportunidades_euft.parquet")
+            ],
+            commit_message="Actualización semanal global",
           )
           PY
