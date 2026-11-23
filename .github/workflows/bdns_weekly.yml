@@ -100,7 +100,7 @@ jobs:
         run: |
           python - <<'PY'
           import os
-          from huggingface_hub import HfApi
+          from huggingface_hub import HfApi, CommitOperationAdd
 
           repo = os.environ["HF_REPO"]
           api = HfApi(token=os.environ["HF_TOKEN"])
