@@ -80,7 +80,7 @@ jobs:
           import duckdb
           con = duckdb.connect("data/bdns.duckdb", read_only=True)
           con.execute("""
-              COPY (SELECT * FROM main.convocatorias_vigentes)
+              COPY (SELECT * FROM marts.convocatorias_vigentes)
               TO 'export/convocatorias_vigentes_bdns.parquet'
               (FORMAT PARQUET, COMPRESSION ZSTD)
           """)
