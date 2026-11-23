@@ -11,6 +11,7 @@ def main():
     ap.add_argument("--max-items", type=int, default=100, help="Límite de convocatorias nuevas por ejecución (pruebas)")
     ap.add_argument("--initial-date", default="2026-01-01", help="Solo primera carga: convocatorias desde esta fecha (YYYY-MM-DD)")
     ap.add_argument("--skip-dbt", action="store_true")
+    ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args()
     try:
         BDNS_ingest(args.max_items)
