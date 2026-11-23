@@ -90,7 +90,7 @@ jobs:
         if: success() && inputs.skip_dbt != true
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
-          HF_REPO: tu-usuario/bdns-convocatorias
+          HF_REPO: ${{ secrets.HF_REPO }}
         run: |
           python - <<'PY'
           import os
