@@ -13,7 +13,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from src.funding_finder.extraction.eu_dlt import eu_funding_source
+from extraction.eu_dlt import eu_funding_source
 
 ROOT = Path(__file__).resolve().parent
 DB_PATH = (

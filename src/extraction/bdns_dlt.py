@@ -20,7 +20,7 @@ from typing import Any, Dict, Iterator, Optional
 
 import dlt
 
-from src.funding_finder.extraction.BDNS_API import CATALOGS, BDNSClient, BDNSError
+from extraction.BDNS_API import CATALOGS, BDNSClient, BDNSError
 
 log = logging.getLogger("bdns.dlt")
 

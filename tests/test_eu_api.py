@@ -2,8 +2,8 @@ import json
 import unittest
 from unittest.mock import Mock, patch
 
-from src.funding_finder.extraction.EU_API import EUAPIClient, SEARCH_URL
-from src.funding_finder.extraction.eu_dlt import normalize_result
+from extraction.EU_API import EUAPIClient, SEARCH_URL
+from extraction.eu_dlt import normalize_result
 
 
 class EUAPIClientTests(unittest.TestCase):

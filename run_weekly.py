@@ -18,7 +18,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 import dlt
 load_dotenv()
-from src.funding_finder.extraction.bdns_dlt import bdns_source
+from extraction.bdns_dlt import bdns_source
 
 ROOT = Path(__file__).resolve().parent
 DB_PATH = (ROOT / os.environ.get("BDNS_DUCKDB_PATH", "data/bdns.duckdb")).resolve()
