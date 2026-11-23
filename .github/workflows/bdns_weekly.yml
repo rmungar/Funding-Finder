@@ -111,7 +111,7 @@ jobs:
             operations=[
                 CommitOperationAdd("convocatorias_vigentes_bdns.parquet",
                                    "export/convocatorias_vigentes_bdns.parquet"),
-                CommitOperationAdd("snapshots/opportunitites_euft.parquet",
+                CommitOperationAdd("opportunitites_euft.parquet",
                                    "export/oportunidades_euft.parquet")
             ],
             commit_message="Actualización semanal global",
