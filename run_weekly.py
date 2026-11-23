@@ -27,7 +27,7 @@ DBT_DIR = (ROOT / os.environ.get("BDNS_DBT_DIR", "src/dbt")).resolve()
 log = logging.getLogger("bdns.run")
 
 
-def run_ingest(max_items: int | None, initial_date: str) -> None:
+def run_ingest(max_items: int | None, initial_date: str = "2026-01-01") -> None:
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     pipeline = dlt.pipeline(
         pipeline_name="bdns",

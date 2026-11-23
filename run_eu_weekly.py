@@ -22,7 +22,7 @@ DB_PATH = (
 DBT_DIR = (ROOT / os.environ.get("BDNS_DBT_DIR", "src/dbt")).resolve()
 
 
-def run_ingest(max_items: int | None, page_size: int) -> None:
+def run_ingest(max_items: int | None, page_size: int = 100) -> None:
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     pipeline = dlt.pipeline(
         pipeline_name="eu_funding",
