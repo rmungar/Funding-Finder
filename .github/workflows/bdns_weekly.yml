@@ -63,7 +63,7 @@ jobs:
           python -c "
           import duckdb
           con = duckdb.connect('data/bdns.duckdb', read_only=True)
-          con.execute(\"COPY (SELECT * FROM main.convocatorias_vigentes) TO 'export/convocatorias_vigentes.parquet' (FORMAT PARQUET, COMPRESSION ZSTD)\")
+          con.execute(\"COPY (SELECT * FROM main.convocatorias_vigentes) TO 'export/convocatorias_vigentes_bdns.parquet' (FORMAT PARQUET, COMPRESSION ZSTD)\")
           "
           
       - name: Subir Parquet
