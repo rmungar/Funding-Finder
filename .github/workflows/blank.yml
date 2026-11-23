@@ -1,0 +1,70 @@
+name: BDNS weekly
+
+on:
+  schedule:
+    - cron: "0 2 * * 1"          # lunes 02:00 UTC = 03:00 en Madrid (invierno)
+  workflow_dispatch:
+    inputs:
+      max_items:
+        description: "Límite de convocatorias (vacío = sin límite)"
+        required: false
+      skip_dbt:
+        description: "Solo ingesta"
+        type: boolean
+        default: false
+
+concurrency:
+  group: bdns-weekly
+  cancel-in-progress: false      # nunca dos ejecuciones sobre el mismo DuckDB
+
+permissions:
+  contents: read
+  actions: read                  # necesario para descargar artifacts de otras ejecuciones
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      BDNS_DUCKDB_PATH: data/bdns.duckdb
+      BDNS_DBT_DIR: src/funding_finder/dbt
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt   # debe incluir dlt[duckdb], dbt-duckdb, python-dotenv
+
+      - name: Restaurar estado de la última ejecución correcta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_id=$(gh run list --workflow bdns_weekly.yml --status success \
+                   --limit 1 --json databaseId -q '.[0].databaseId')
+          if [ -n "$run_id" ]; then
+            gh run download "$run_id" -n bdns-state -D . \
+              || echo "Sin estado previo, primera carga"
+          else
+            echo "Primera ejecución"
+          fi
+
+      - name: Ejecutar pipeline
+        run: |
+          python run_weekly.py -v \
+            ${{ inputs.max_items && format('--max-items {0}', inputs.max_items) || '' }} \
+            ${{ inputs.skip_dbt && '--skip-dbt' || '' }}
+
+      - name: Guardar estado
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bdns-state
+          path: |
+            data/bdns.duckdb
+            .dlt_pipelines/
+          include-hidden-files: true     # .dlt_pipelines empieza por punto
+          retention-days: 90
+          overwrite: true
