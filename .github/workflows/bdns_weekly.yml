@@ -106,7 +106,7 @@ jobs:
           api = HfApi(token=os.environ["HF_TOKEN"])
           api.create_repo(repo, repo_type="dataset", exist_ok=True)
           api.create_commit(
-            repo_id="tu-usuario/bdns-convocatorias",
+            repo_id=repo,
             repo_type="dataset",
             operations=[
                 CommitOperationAdd("convocatorias_vigentes_bdns.parquet",
