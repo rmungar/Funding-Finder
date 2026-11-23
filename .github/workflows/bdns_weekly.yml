@@ -50,38 +50,46 @@ jobs:
           else
             echo "Primera ejecución"
           fi
+          # dlt recupera su estado desde _dlt_pipeline_state dentro del .duckdb
+          rm -rf .dlt_pipelines
 
       - name: Ejecutar pipeline
+        env:
+          MAX_ITEMS: ${{ inputs.max_items }}
+          SKIP_DBT: ${{ inputs.skip_dbt }}
         run: |
-          python run_weekly.py -v \
-            ${{ inputs.max_items && format('--max-items {0}', inputs.max_items) || '' }} \
-            ${{ inputs.skip_dbt && '--skip-dbt' || '' }}
+          args=(-v)
+          [ -n "$MAX_ITEMS" ] && args+=(--max-items "$MAX_ITEMS")
+          [ "$SKIP_DBT" = "true" ] && args+=(--skip-dbt)
+          python run_weekly.py "${args[@]}"
 
-      - name: Exportar mart a Parquet
-        run: |
-          mkdir -p export
-          python -c "
-          import duckdb
-          con = duckdb.connect('data/bdns.duckdb', read_only=True)
-          con.execute(\"COPY (SELECT * FROM main.convocatorias_vigentes) TO 'export/convocatorias_vigentes_bdns.parquet' (FORMAT PARQUET, COMPRESSION ZSTD)\")
-          "
-          
-      - name: Subir Parquet
-        uses: actions/upload-artifact@v4
-        with:
-          name: convocatorias-parquet
-          path: export/
-          retention-days: 30
-      
-      
+      # Se guarda justo después del pipeline: si el export falla, el estado no se pierde
       - name: Guardar estado
         if: success()
         uses: actions/upload-artifact@v4
         with:
           name: bdns-state
-          path: |
-            data/bdns.duckdb
-            .dlt_pipelines/
-          include-hidden-files: true     # .dlt_pipelines empieza por punto
+          path: data/bdns.duckdb
           retention-days: 90
-          overwrite: true
+
+      - name: Exportar mart a Parquet
+        if: success() && inputs.skip_dbt != true
+        run: |
+          mkdir -p export
+          python - <<'PY'
+          import duckdb
+          con = duckdb.connect("data/bdns.duckdb", read_only=True)
+          con.execute("""
+              COPY (SELECT * FROM main.convocatorias_vigentes)
+              TO 'export/convocatorias_vigentes_bdns.parquet'
+              (FORMAT PARQUET, COMPRESSION ZSTD)
+          """)
+          PY
+
+      - name: Subir Parquet
+        if: success() && inputs.skip_dbt != true
+        uses: actions/upload-artifact@v4
+        with:
+          name: convocatorias-parquet
+          path: export/
+          retention-days: 30
