@@ -84,7 +84,7 @@ jobs:
               TO 'export/convocatorias_vigentes_bdns.parquet'
               (FORMAT PARQUET, COMPRESSION ZSTD)
           """)
-          con2 = duckdb.connect("data/eu_funding.duckdb, read_only = True)
+          con2 = duckdb.connect("data/eu_funding.duckdb", read_only = True)
           con2.execute("""
               COPY(SELECT * FROM staging.stg_eu_opportunities)
               TO 'export/oportunidades_euft.parquet'
