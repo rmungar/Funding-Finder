@@ -1,0 +1,11 @@
+version: 2
+
+sources:
+  - name: eu_funding
+    schema: raw_eu_funding
+    description: Read-only results ingested from the EU Funding & Tenders API.
+    tables:
+      - name: opportunities
+        columns:
+          - name: reference
+            data_tests: [not_null, unique]

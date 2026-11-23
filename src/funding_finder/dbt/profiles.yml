@@ -1,0 +1,9 @@
+bdns:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      # run_weekly.py exporta la ruta absoluta; el valor por defecto sirve para `dbt` a mano
+      path: "{{ env_var('BDNS_DUCKDB_PATH', '../data/bdns.duckdb') }}"
+      schema: main
+      threads: 1
