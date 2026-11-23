@@ -1,6 +1,6 @@
 import duckdb
 
-bdns = duckdb.connect(r"data\bdns.duckdb", read_only=True)
+bdns = duckdb.connect(r"data/bdns.duckdb", read_only=True)
 
 eu_funding = duckdb.connect(r"data/eu_funding.duckdb", read_only=True)
 

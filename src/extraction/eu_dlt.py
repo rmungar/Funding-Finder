@@ -9,7 +9,7 @@ from typing import Any, Dict, Iterator, Optional
 
 import dlt
 
-from extraction.EU_API import (
+from .EU_API import (
     DEFAULT_STATUSES,
     EUAPIClient,
 )

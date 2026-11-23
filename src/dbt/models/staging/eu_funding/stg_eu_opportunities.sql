@@ -9,7 +9,6 @@ select
     status,
     call_identifier,
     programme_period,
-    framework_programme,
     start_date,
     deadline_date,
     checksum,

@@ -13,13 +13,13 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from extraction.eu_dlt import eu_funding_source
+from src.extraction.eu_dlt import eu_funding_source
 
 ROOT = Path(__file__).resolve().parent
 DB_PATH = (
     ROOT / os.environ.get("EU_FUNDING_DUCKDB_PATH", "data/eu_funding.duckdb")
 ).resolve()
-DBT_DIR = (ROOT / os.environ.get("BDNS_DBT_DIR", "src/funding_finder/dbt")).resolve()
+DBT_DIR = (ROOT / os.environ.get("BDNS_DBT_DIR", "src/dbt")).resolve()
 
 
 def run_ingest(max_items: int | None, page_size: int) -> None:

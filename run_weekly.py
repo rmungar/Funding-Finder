@@ -18,11 +18,11 @@ from pathlib import Path
 from dotenv import load_dotenv
 import dlt
 load_dotenv()
-from extraction.bdns_dlt import bdns_source
+from src.extraction.bdns_dlt import bdns_source
 
 ROOT = Path(__file__).resolve().parent
 DB_PATH = (ROOT / os.environ.get("BDNS_DUCKDB_PATH", "data/bdns.duckdb")).resolve()
-DBT_DIR = (ROOT / os.environ.get("BDNS_DBT_DIR", "src/funding_finder/dbt")).resolve()
+DBT_DIR = (ROOT / os.environ.get("BDNS_DBT_DIR", "src/dbt")).resolve()
 
 log = logging.getLogger("bdns.run")
 
