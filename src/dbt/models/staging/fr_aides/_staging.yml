@@ -1,0 +1,20 @@
+version: 2
+
+models:
+  - name: stg_fr_aides
+    description: French aids with resolved organisations, territories and status.
+    columns:
+      - name: source_id
+        data_tests: [not_null, unique]
+      - name: title
+        data_tests: [not_null]
+      - name: opportunity_status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['open', 'closed']
+      - name: is_open
+        data_tests: [not_null]
+      - name: is_stale
+        data_tests: [not_null]

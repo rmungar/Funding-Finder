@@ -1,0 +1,20 @@
+version: 2
+
+sources:
+  - name: fr_aides
+    schema: raw_fr_aides
+    description: >
+      Base des aides aux entreprises, mirror open data (data.cquest.org) del
+      dataset publicado por data.gouv.fr. CSV en Windows-1252.
+    tables:
+      - name: aides
+        columns:
+          - name: id_aid
+            data_tests: [not_null, unique]
+      - name: financeurs
+      - name: territoires
+      - name: natures
+      - name: projets
+      - name: profils
+      - name: domaines
+      - name: niveaux
