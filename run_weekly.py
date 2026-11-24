@@ -368,7 +368,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Funding Finder manual ingestion")
     parser.add_argument("--sources", default="all",
                         help="all | lista separada por comas: bdns,eu,fr")
-    parser.add_argument("--max-items", type=int, default=None,
+    parser.add_argument("--max-items", type=int, default=100,
                         help="Límite por fuente (pruebas; p. ej. 100)")
     parser.add_argument("--initial-date", default=None,
                         help="Primera carga: fecha YYYY-MM-DD "

@@ -61,7 +61,7 @@ jobs:
           args=(-v)
           [ -n "$MAX_ITEMS" ] && args+=(--max-items "$MAX_ITEMS")
           [ "$SKIP_DBT" = "true" ] && args+=(--skip-dbt)
-          python main.py "${args[@]}"
+          python run_weekly.py "${args[@]}"
 
       # Se guarda justo después del pipeline: si el export falla, el estado no se pierde
       - name: Guardar estado
