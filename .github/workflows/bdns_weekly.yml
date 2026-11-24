@@ -78,16 +78,10 @@ jobs:
           mkdir -p export
           python - <<'PY'
           import duckdb
-          con = duckdb.connect("data/bdns.duckdb", read_only=True)
+          con = duckdb.connect("data/funding.duckdb", read_only=True)
           con.execute("""
-              COPY (SELECT * FROM marts.convocatorias_vigentes)
-              TO 'export/convocatorias_vigentes_bdns.parquet'
-              (FORMAT PARQUET, COMPRESSION ZSTD)
-          """)
-          con2 = duckdb.connect("data/eu_funding.duckdb", read_only = True)
-          con2.execute("""
-              COPY(SELECT * FROM staging.stg_eu_opportunities)
-              TO 'export/oportunidades_euft.parquet'
+              COPY (SELECT * FROM marts.dim_opportunity)
+              TO 'export/all_funding_opportunities.parquet'
               (FORMAT PARQUET, COMPRESSION ZSTD)
           """)
           PY
@@ -109,10 +103,8 @@ jobs:
             repo_id=repo,
             repo_type="dataset",
             operations=[
-                CommitOperationAdd("convocatorias_vigentes_bdns.parquet",
-                                   "export/convocatorias_vigentes_bdns.parquet"),
-                CommitOperationAdd("opportunitites_euft.parquet",
-                                   "export/oportunidades_euft.parquet")
+                CommitOperationAdd("all_funding_oportunities.parquet",
+                                   "export/all_funding_opportunities.parquet"),
             ],
             commit_message="Actualización semanal global",
           )
