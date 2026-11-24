@@ -1,0 +1,39 @@
+version: 2
+
+models:
+  - name: dim_opportunity
+    description: >
+      Canonical table with one row per opportunity from BDNS (Spain), EU
+      grants/calls and the French aids database. The repository and the agent
+      read this table; source-specific fields stay in staging.
+    columns:
+      - name: opportunity_id
+        data_tests: [not_null, unique]
+      - name: source
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['bdns', 'eu', 'fr']
+      - name: source_id
+        data_tests: [not_null]
+      - name: title
+        data_tests: [not_null]
+      - name: status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['open', 'upcoming', 'closed', 'unknown']
+      - name: is_open
+        data_tests: [not_null]
+      - name: is_stale
+        data_tests: [not_null]
+
+  - name: dim_opportunity_document
+    description: >
+      Placeholder for phase C (PDFs and bases reguladoras). It is empty on
+      purpose; document extraction is not part of the A+B scope.
+
+  - name: convocatorias_vigentes
+    description: BDNS-only compatibility mart with open calls and aggregated sectors.

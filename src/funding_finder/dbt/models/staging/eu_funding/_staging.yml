@@ -1,0 +1,18 @@
+version: 2
+
+models:
+  - name: stg_eu_opportunities
+    description: EU grants/calls with normalised status, dates and freshness.
+    columns:
+      - name: opportunity_id
+        data_tests: [not_null, unique]
+      - name: opportunity_status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['open', 'upcoming', 'closed', 'unknown']
+      - name: is_open
+        data_tests: [not_null]
+      - name: is_stale
+        data_tests: [not_null]

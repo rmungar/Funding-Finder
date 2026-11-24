@@ -7,6 +7,10 @@ model-paths: ["models"]
 snapshot-paths: ["snapshots"]
 macro-paths: ["macros"]
 
+vars:
+  # Rows not refreshed in this many days are marked stale and hidden from the agent.
+  stale_after_days: 30
+
 models:
   bdns:
     staging:

@@ -83,6 +83,11 @@ class Opportunity(BaseModel):
     required_documents: list[str] = Field(default_factory=list)
     included: bool = True
     is_mock: bool = True
+    source: str | None = None
+    country: str | None = None
+    status: str | None = None
+    is_permanent: bool = False
+    last_seen_at: str | None = None
 
 
 class HumanDecision(BaseModel):

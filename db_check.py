@@ -1,71 +1,87 @@
+"""Quick inspection helper for the single Funding Finder database.
+
+Run after an ingestion:
+
+    python db_check.py
+
+It prints counts per source/status and a few sample opportunities from the
+canonical mart.  Read-only: it never modifies the database.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
 import duckdb
 
-bdns = duckdb.connect(r"data\bdns.duckdb", read_only=True)
+ROOT = Path(__file__).resolve().parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
-eu_funding = duckdb.connect(r"data/eu_funding.duckdb", read_only=True)
-
-print(bdns.sql("""
-    select count(*) total,
-           count(fecha_fin_solicitud) con_fecha_fin,
-           count(abierto) con_abierto,
-           count(*) filter (where disponible) disponibles
-    from staging.stg_convocatorias"""))
-
-print(bdns.sql("""
-    select numero_convocatoria, fecha_recepcion, abierto,
-           fecha_inicio_solicitud, fecha_fin_solicitud, disponible
-    from staging.stg_convocatorias limit 10"""))
-
-print(bdns.sql("""
-    select column_name from information_schema.columns
-    where table_schema = 'raw_c' and table_name = 'convocatorias'
-    order by 1""").fetchall())
-
-print(bdns.sql("""
-    select abierto, estado_plazo, count(*) n
-    from staging.stg_convocatorias group by all order by n desc"""))
-
-print(bdns.sql("""
-    select numero_convocatoria, se_publica_diario_oficial, left(text_inicio, 120) t_ini, left(text_fin, 120) t_fin
-    from raw_bdns.convocatorias where fecha_fin_solicitud is null limit 8"""))
-
-print(eu_funding.sql("""
-    select count(*) total,
-           count(deadline_date) con_fecha_fin,
-           count(start_date) con_fecha_inicio,
-           count(*) filter (where title is not null) con_titulo
-    from raw_eu_funding.opportunities"""))
-
-print(eu_funding.sql("""
-    select reference, title, call_identifier, type, status,
-           start_date, deadline_date, url
-    from raw_eu_funding.opportunities
-    order by deadline_date nulls last
-    limit 10"""))
-
-print(eu_funding.sql("""
-    select type, status, count(*) n
-    from raw_eu_funding.opportunities
-    group by all
-    order by n desc"""))
-
-print(eu_funding.sql("""
-    select count(*) con_fecha_fin_futura
-    from raw_eu_funding.opportunities
-    where deadline_date >= current_timestamp"""))
-
-print(eu_funding.sql("""
-    select column_name
-    from information_schema.columns
-    where table_schema = 'raw_eu_funding'
-      and table_name = 'opportunities'
-    order by 1""").fetchall())
+from src.funding_finder import config
 
 
-def show(sql, rows=1000):
-    bdns.sql(sql).show(max_rows=rows, max_width=250, max_col_width=80)
+def main() -> int:
+    db_path = config.funding_db_path()
+    if not db_path.is_file():
+        print(f"No existe {db_path}. Ejecuta `python run_weekly.py` primero.")
+        return 1
 
-show("select abierto, estado_plazo, count(*) n from staging.stg_convocatorias group by all order by n desc")    
+    con = duckdb.connect(str(db_path), read_only=True)
+    try:
+        exists = con.execute(
+            "select count(*) from information_schema.tables "
+            "where table_schema = 'marts' and table_name = 'dim_opportunity'"
+        ).fetchone()[0]
+        if not exists:
+            print("El mart marts.dim_opportunity no está construido. Revisa dbt.")
+            return 1
 
-bdns.sql("select * from staging.stg_convocatorias").write_csv("out.csv")
-eu_funding.sql("select * from raw_eu_funding.opportunities").write_csv("out_eu.csv")
+        print(f"Base: {db_path}")
+        print("\nPor fuente y estado:")
+        print(
+            con.sql(
+                """
+                select source, status, count(*) as n,
+                       count(*) filter (where is_stale) as stale
+                from marts.dim_opportunity
+                group by all
+                order by source, status
+                """
+            )
+        )
+
+        print("\nPróximas a cerrar:")
+        print(
+            con.sql(
+                """
+                select opportunity_id, source, country, status, deadline,
+                       left(title, 70) as title
+                from marts.dim_opportunity
+                where is_open
+                order by deadline nulls last
+                limit 10
+                """
+            )
+        )
+
+        print("\nPermanentes sin plazo:")
+        print(
+            con.sql(
+                """
+                select opportunity_id, source, country, left(title, 70) as title
+                from marts.dim_opportunity
+                where is_permanent
+                order by source
+                limit 10
+                """
+            )
+        )
+    finally:
+        con.close()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,4 +1,4 @@
-"""Funding Finder - Streamlit interface for the walking skeleton.
+"""Funding Finder - Streamlit interface.
 
 The UI is a thin layer over the pipeline:
 
@@ -7,6 +7,9 @@ The UI is a thin layer over the pipeline:
 * it renders a different view for each ``state.status``;
 * at the checkpoint it writes structured ``HumanDecision`` records and resumes
   the runner.
+
+Real data from the canonical DuckDB is the default; a checkbox switches to the
+synthetic demo set when no database is available.
 """
 
 from __future__ import annotations
@@ -18,12 +21,13 @@ import streamlit as st
 
 from agent.pipeline import (
     CHECKPOINT_1,
-    MOCK_NOTICE,
+    data_notice,
     new_run,
     run,
     submit_human_decisions,
 )
 from agent.state import HumanDecision, RunState
+from src.funding_finder import config
 
 STATE_KEY = "ff_run_state"
 
@@ -114,8 +118,9 @@ def render_sidebar() -> None:
 
         st.divider()
         st.caption(
-            "No paid services are used. This skeleton runs entirely on local "
-            "mock data; the model wrapper is not connected yet."
+            "Real data by default: BDNS (Spain), EU grants and the French aids "
+            "database. Demo mode uses synthetic opportunities and needs no "
+            "database. The model wrapper is not connected yet."
         )
 
 
@@ -129,7 +134,11 @@ def render_form() -> None:
         "public calls, compares them with your profile, and prepares a shortlist "
         "for **you** to review. It never decides whether you qualify."
     )
-    st.info(MOCK_NOTICE)
+    st.info(
+        "By default the agent reads real opportunities from the local DuckDB: "
+        "BDNS (Spain), EU grants/calls and the French aids database. Enable "
+        "demo mode to try the flow with synthetic data and no database."
+    )
     st.caption(
         "Privacy: this run is saved locally under `data/runs/`. When the model "
         "wrapper is connected, the profile text will be sent to a free-tier model "
@@ -146,6 +155,7 @@ def render_form() -> None:
     # callback can prefill them without Streamlit's default-value warning.
     st.session_state.setdefault("ff_sector", SECTORS[0])
     st.session_state.setdefault("ff_stage", STAGES[0])
+    st.session_state.setdefault("ff_demo_mode", config.demo_mode_default())
 
     with st.form("profile_form"):
         description = st.text_area(
@@ -173,6 +183,15 @@ def render_form() -> None:
                 placeholder="e.g. EUR 150,000",
             )
 
+        demo_mode = st.checkbox(
+            "Use synthetic demo data (no database needed)",
+            key="ff_demo_mode",
+            help=(
+                "Useful for a quick demo or when the ingestion has not been run. "
+                "The report labels every item as demo data."
+            ),
+        )
+
         submitted = st.form_submit_button("Start analysis", type="primary")
 
     if not submitted:
@@ -191,6 +210,7 @@ def render_form() -> None:
         "stage": stage,
         "location": location.strip(),
         "budget": budget.strip() or "not stated",
+        "demo_mode": demo_mode,
     }
 
     state = new_run(profile)
@@ -208,10 +228,10 @@ def render_checkpoint(state: RunState) -> None:
     st.write(
         "The agent has read the requirements and marked each one. **Check the "
         "evidence, correct anything it got wrong, and choose what to include.** "
-        "A verdict is the agent's reading of a mock source, not an eligibility "
+        "A verdict is the agent's reading of the source, not an eligibility "
         "decision."
     )
-    st.warning(MOCK_NOTICE)
+    st.warning(data_notice(state))
 
     profile = state.user_input
     st.caption(
@@ -231,6 +251,12 @@ def render_checkpoint(state: RunState) -> None:
                 )
                 if item.is_mock:
                     st.caption("🧪 Synthetic demo opportunity (no real URL).")
+                else:
+                    st.caption(
+                        f"Source: {item.source or 'unknown'} · "
+                        f"{item.country or 'n/a'} · {item.status or 'unknown'} · "
+                        f"last seen: {item.last_seen_at or item.last_verified or 'n/a'}"
+                    )
 
                 st.checkbox(
                     "Include this opportunity in the shortlist",
@@ -377,6 +403,7 @@ def render_checkpoint(state: RunState) -> None:
 
 def render_report(state: RunState) -> None:
     st.success(f"Run {state.run_id} complete. Review the report before applying.")
+    st.caption(f"Data mode: `{state.user_input.get('data_mode', 'demo')}`")
     output = state.output
     counts = output.get("counts", {})
 
@@ -430,6 +457,10 @@ def render_error(state: RunState) -> None:
     st.error("The agent could not finish this step. Your profile and partial results are saved.")
     for error in state.errors:
         st.code(error, language=None)
+    st.caption(
+        "If the canonical database is missing, run `python run_weekly.py` first, "
+        "or start a new run with demo mode enabled."
+    )
 
     col1, col2 = st.columns(2)
     with col1:

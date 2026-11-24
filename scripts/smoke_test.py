@@ -24,9 +24,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-# Keep the smoke test hermetic: never write into the real data/runs folder.
+# Keep the smoke test hermetic: never write into the real data/runs folder and
+# never depend on a populated DuckDB.
 TMP_RUNS = Path(tempfile.mkdtemp(prefix="funding-finder-smoke-"))
 os.environ["FUNDING_FINDER_RUNS_DIR"] = str(TMP_RUNS)
+os.environ["FUNDING_FINDER_DEMO_MODE"] = "1"
 
 from agent.pipeline import CHECKPOINT_1, new_run, run, submit_human_decisions  # noqa: E402
 from agent.state import HumanDecision, RunState  # noqa: E402
