@@ -41,7 +41,7 @@ def funding_db_path() -> Path:
 
 
 def dbt_dir() -> Path:
-    raw = os.getenv("FUNDING_DBT_DIR", str(ROOT / "src" / "funding_finder" / "dbt"))
+    raw = os.getenv("FUNDING_DBT_DIR", str(ROOT / "src" / "dbt"))
     return Path(raw).expanduser().resolve()
 
 
