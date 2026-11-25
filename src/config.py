@@ -13,7 +13,6 @@ import os
 from datetime import date
 from pathlib import Path
 
-# Repository root: src/funding_finder/config.py -> src/funding_finder -> src -> root
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -41,7 +40,7 @@ def funding_db_path() -> Path:
 
 
 def dbt_dir() -> Path:
-    raw = os.getenv("FUNDING_DBT_DIR", str(ROOT / "src" / "dbt"))
+    raw = os.getenv("FUNDING_DBT_DIR", str(ROOT /  "Funding-Finder" / "src" / "dbt"))
     return Path(raw).expanduser().resolve()
 
 
