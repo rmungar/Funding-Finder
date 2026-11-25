@@ -13,7 +13,7 @@ import os
 from datetime import date
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def _bool(name: str, default: bool = False) -> bool:
@@ -40,7 +40,7 @@ def funding_db_path() -> Path:
 
 
 def dbt_dir() -> Path:
-    raw = os.getenv("FUNDING_DBT_DIR", str(ROOT /  "Funding-Finder" / "src" / "dbt"))
+    raw = os.getenv("FUNDING_DBT_DIR", str(ROOT / "src" / "dbt"))
     return Path(raw).expanduser().resolve()
 
 
