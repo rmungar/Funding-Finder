@@ -1,4 +1,4 @@
-name: Funding weekly
+name: BDNS weekly
 
 on:
   schedule:
@@ -14,7 +14,7 @@ on:
         default: false
 
 concurrency:
-  group: funding-weekly
+  group: bdns-weekly
   cancel-in-progress: false      # nunca dos ejecuciones sobre el mismo DuckDB
 
 permissions:
@@ -26,6 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
+      BDNS_DUCKDB_PATH: data/bdns.duckdb
       BDNS_DBT_DIR: src/dbt/
     steps:
       - uses: actions/checkout@v4
@@ -67,7 +68,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: funding-state
+          name: bdns-state
           path: data/funding.duckdb
           retention-days: 90
 
