@@ -235,12 +235,15 @@ def _raw_tables_status(db_path: Path) -> dict[str, bool]:
 
 
 def ensure_raw_stubs(db_path: Path, sources: list[str]) -> list[str]:
-    """Create empty raw tables for sources that produced no data at all.
+    """Create empty raw tables that the staging models expect but dlt did not.
 
     The canonical mart unions the three sources, so a blocked source (BDNS in
-    some networks) would otherwise prevent building anything.  Empty tables are
-    created only when the raw table does not exist, so real data is never
-    overwritten.  The run manifest still records the source as failed.
+    some networks) would otherwise prevent building anything.  It also covers
+    child tables (for example ``convocatorias__sectores``): dlt only materializes
+    a nested table when at least one loaded record carries that list, so a small
+    batch may leave it missing even though its parent loaded fine.  Tables are
+    created only when they do not exist, so real data is never overwritten.  The
+    run manifest still records the source as failed.
     """
     if not db_path.is_file() or not sources:
         return []
@@ -403,17 +406,16 @@ def main(argv: list[str] | None = None) -> int:
     stub_tables: list[str] = []
     raw_status = _raw_tables_status(config.funding_db_path())
     if not args.skip_dbt and ok_sources:
-        missing = [name for name, ok in raw_status.items() if not ok]
-        if missing:
-            stub_tables = ensure_raw_stubs(config.funding_db_path(), missing)
-            if stub_tables:
-                log.warning(
-                    "Fuentes sin datos (%s): se crean tablas raw vacías (%s) para poder "
-                    "construir el mart canónico con las fuentes que sí cargaron.",
-                    ", ".join(missing),
-                    ", ".join(stub_tables),
-                )
-                raw_status = _raw_tables_status(config.funding_db_path())
+        # Failed sources get the full stub set; loaded sources only get the
+        # tables dlt omitted (e.g. child tables with no rows in this batch).
+        stub_tables = ensure_raw_stubs(config.funding_db_path(), list(SOURCE_NAMES))
+        if stub_tables:
+            log.warning(
+                "Tablas raw ausentes: se crean vacías (%s) para poder construir "
+                "el mart canónico con las fuentes que sí cargaron.",
+                ", ".join(stub_tables),
+            )
+            raw_status = _raw_tables_status(config.funding_db_path())
         selection = _dbt_selection(raw_status)
         try:
             dbt_result = run_dbt(selection)
