@@ -72,29 +72,29 @@ def _months_ago(months: int) -> date:
 
 
 def initial_date() -> str:
-    """Generic first-load window: the last 24 months.
+    """Generic first-load window: the last 3 months.
 
-    Used by sources whose full snapshot is cheap (France).  BDNS uses a
-    shorter default because each call needs one detail request.
+    Used by sources whose full snapshot is cheap (EU, France).  BDNS uses the
+    same default even though each call needs one detail request.
     """
     raw = os.getenv("FUNDING_INITIAL_DATE")
     if raw:
         return raw
-    return _months_ago(24).isoformat()
+    return _months_ago(3).isoformat()
 
 
 def bdns_initial_date() -> str:
-    """BDNS first-load window: 6 months by default.
+    """BDNS first-load window: 3 months by default.
 
-    The 24-month window contains roughly 140k calls and the connector fetches
-    one detail per call (~8 hours at 5 req/s).  Six months keeps the first
-    backfill practical while covering the calls a startup can still apply to.
+    Three months contains roughly 19k calls and the connector fetches one
+    detail per call (~1 hour at 9 req/s).  That keeps the first backfill
+    practical while covering the calls a startup can still apply to.
     Override with ``BDNS_INITIAL_DATE`` or ``--initial-date``.
     """
     raw = os.getenv("BDNS_INITIAL_DATE")
     if raw:
         return raw
-    return _months_ago(6).isoformat()
+    return _months_ago(3).isoformat()
 
 
 def bdns_base_url() -> str:
@@ -123,6 +123,19 @@ def eu_statuses() -> tuple[str, ...]:
     return values or ("31094501", "31094502")
 
 
+def eu_initial_date() -> str:
+    """EU first-load window: the last 3 months (by first ingest date).
+
+    The EU search is a snapshot of open/forthcoming calls, so the window only
+    limits how far back an opportunity may have been first ingested.
+    Override with ``EU_INITIAL_DATE`` or ``--initial-date``.
+    """
+    raw = os.getenv("EU_INITIAL_DATE")
+    if raw:
+        return raw
+    return initial_date()
+
+
 def fr_aides_base_url() -> str:
     return os.getenv(
         "FR_AIDES_BASE_URL", "http://data.cquest.org/dge_aides_entreprises"
@@ -130,7 +143,7 @@ def fr_aides_base_url() -> str:
 
 
 def fr_initial_date() -> str:
-    """First-load window for French aids: the last 24 months.
+    """First-load window for French aids: the last 3 months.
 
     The French dataset is one CSV snapshot, so the full window is cheap.
     Override with ``FR_INITIAL_DATE`` or ``--initial-date``.
@@ -151,7 +164,7 @@ def agent_result_limit() -> int:
 
 
 def rate_limit() -> float:
-    raw = os.getenv("INGESTION_RATE_LIMIT", "5")
+    raw = os.getenv("INGESTION_RATE_LIMIT", "9")
     try:
         return float(raw)
     except ValueError:

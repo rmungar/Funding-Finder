@@ -145,14 +145,15 @@ def _pipeline(name: str, db_path: Path):
 def source_initial_date(name: str, override: str | None = None) -> str | None:
     """First-load window for a source.
 
-    BDNS defaults to 6 months because each call needs one detail request;
-    France defaults to 24 months because its snapshot is a single CSV.  An
-    explicit ``--initial-date`` wins for both.
+    All sources default to the last 3 months; an explicit ``--initial-date``
+    wins.  BDNS is the only expensive one (one detail request per call).
     """
     if override:
         return override
     if name == "bdns":
         return config.bdns_initial_date()
+    if name == "eu":
+        return config.eu_initial_date()
     if name == "fr":
         return config.fr_initial_date()
     return None
@@ -179,7 +180,11 @@ def run_source(
                 page_size=page_size,
             )
         elif name == "eu":
-            source = eu_funding_source(max_items=max_items, page_size=page_size)
+            source = eu_funding_source(
+                max_items=max_items,
+                page_size=page_size,
+                initial_date=since,
+            )
         elif name == "fr":
             source = fr_aides_source(max_items=max_items, initial_date=since)
         else:  # pragma: no cover - guarded by argparse
@@ -371,11 +376,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Funding Finder manual ingestion")
     parser.add_argument("--sources", default="all",
                         help="all | lista separada por comas: bdns,eu,fr")
-    parser.add_argument("--max-items", type=int, default=100,
-                        help="Límite por fuente (pruebas; p. ej. 100)")
+    parser.add_argument("--max-items", type=int, default=None,
+                        help="Nº máximo por fuente, quedándose con los más "
+                             "recientes (defecto: sin límite; p. ej. 100/500)")
     parser.add_argument("--initial-date", default=None,
                         help="Primera carga: fecha YYYY-MM-DD "
-                             "(defecto: BDNS 6 meses, Francia 24 meses)")
+                             "(defecto: últimos 3 meses)")
     parser.add_argument("--page-size", type=int, default=100,
                         help="Tamaño de página de las APIs (defecto: 100)")
     parser.add_argument("--skip-dbt", action="store_true")
