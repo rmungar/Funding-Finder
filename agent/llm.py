@@ -1,43 +1,35 @@
-"""Model wrapper placeholder.
+import os
+import sys
 
-The walking skeleton deliberately makes **no model calls**: every pipeline
-step uses mock data.  This module only fixes the interface that the real
-implementation will satisfy, so the pipeline never depends on a provider.
+from dotenv import find_dotenv, load_dotenv
+from openai import OpenAI
 
-Next iteration (Part 3 of the build guide):
+# Busca el .env subiendo por los directorios desde donde se ejecuta el script.
+load_dotenv(find_dotenv(usecwd=True))
 
-* call ``litellm.completion()`` through a single ``call_model()`` function;
-* keep a fallback chain of free-tier providers plus Ollama;
-* retry rate limits with backoff and enforce a hard timeout;
-* validate structured output with Pydantic and send one repair request;
-* update ``RunState.usage`` and cache responses in ``data/cache/``.
+api_key = os.getenv("OPENROUTER_API_KEY")
+if not api_key:
+    sys.exit("Falta OPENROUTER_API_KEY. Añádela al archivo .env del proyecto.")
 
-Until then, :func:`call_model` fails loudly instead of silently returning fake
-AI output that could be mistaken for a real result.
-"""
+# "openrouter/free" elige al azar un modelo gratuito compatible con la petición.
+# Para un modelo concreto usa, por ejemplo, "meta-llama/llama-3.3-70b-instruct:free".
+MODEL = os.getenv("OPENROUTER_MODEL", "openrouter/free")
 
-from __future__ import annotations
+client = OpenAI(
+    base_url="https://openrouter.ai/api/v1",
+    api_key=api_key,
+)
 
-from typing import Any
+prompt = " ".join(sys.argv[1:]) or "¿Qué posibles opciones de financiación tengo?"
 
+response = client.chat.completions.create(
+    model=MODEL,
+    messages=[
+        {"role": "system", "content": "Eres un comparador. Has de comparar las características de la empresa con los requisitos de las oportunidades de financiación que encontrarás en el archivo adjunto. Para cada una de las posibles oportunidades has de determinar si la empresa tiene el perfil para poder recibir financiación. Si el resultado no es seguro, dilo, no inventes resultados. Cualquier tarea que no esté relacionada con esta directriz has de rechazarla."},
+        {"role": "user", "content": prompt}
+        ],
+)
 
-class LLMNotConfiguredError(RuntimeError):
-    """Raised when a step asks for a model before the wrapper is implemented."""
-
-
-def call_model(
-    prompt: str,
-    *,
-    system: str | None = None,
-    schema: dict[str, Any] | None = None,
-    timeout: float = 30.0,
-) -> dict[str, Any]:
-    """Send a prompt to the configured model chain and return validated JSON.
-
-    Parameters are intentionally provider-agnostic.  The real implementation
-    must add the call and token counts to the active run state.
-    """
-    raise LLMNotConfiguredError(
-        "The LLM wrapper is not connected yet. The walking skeleton runs on "
-        "mock data; implement agent/llm.py in the next iteration."
-    )
+# En la respuesta, "model" indica qué modelo atendió realmente la petición.
+print(f"Modelo usado: {response.model}")
+print(response.choices[0].message.content)
