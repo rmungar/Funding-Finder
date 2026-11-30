@@ -65,6 +65,7 @@ class Criterion(BaseModel):
     evidence: str | None = None
     source_url: str | None = None
     note: str | None = None
+    category: str | None = None
 
 
 class Opportunity(BaseModel):
@@ -83,6 +84,10 @@ class Opportunity(BaseModel):
     required_documents: list[str] = Field(default_factory=list)
     included: bool = True
     is_mock: bool = True
+    # Structured extraction bookkeeping (defaults keep old runs loadable).
+    extraction_status: str = "disabled"
+    extraction_error: str | None = None
+    requirements_notes: list[str] = Field(default_factory=list)
 
 
 class HumanDecision(BaseModel):
@@ -119,13 +124,28 @@ class RunState(BaseModel):
 
     run_id: str = Field(default_factory=lambda: uuid.uuid4().hex[:8])
     user_input: dict[str, Any] = Field(default_factory=dict)
-    step: str | None = "extract"
+    step: str | None = "retrieve"
     status: RunStatus = "running"
     items: list[Opportunity] = Field(default_factory=list)
     human_decisions: list[HumanDecision] = Field(default_factory=list)
     output: dict[str, Any] = Field(default_factory=dict)
     usage: Usage = Field(default_factory=Usage)
     errors: list[str] = Field(default_factory=list)
+    # RAG integration: "mock" keeps the walking skeleton, "rag" means the
+    # opportunities came from the vector index.
+    data_mode: Literal["mock", "rag", "none"] = "mock"
+    rag_status: str = "disabled"
+    rag_answer: str | None = None
+    rag_error: str | None = None
+    # Extraction / matching / index health (defaults keep old runs loadable).
+    extraction_status: str = "disabled"
+    extraction_error: str | None = None
+    matching_status: str = "disabled"
+    matching_error: str | None = None
+    index_status: str = "unknown"
+    index_warnings: list[str] = Field(default_factory=list)
+    # When true, a RAG failure stops the run instead of silently using mock data.
+    strict_rag: bool = False
     created_at: str = Field(default_factory=utc_now)
     updated_at: str = Field(default_factory=utc_now)
 

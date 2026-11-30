@@ -1,0 +1,530 @@
+"""Structured extraction of eligibility requirements from retrieved chunks.
+
+The RAG index stores the *text* of each call, not a structured eligibility
+table.  This module turns that text into :class:`ExtractedRequirements` using
+either:
+
+* the configured LLM (JSON validated with Pydantic, one repair retry), or
+* a conservative deterministic fallback based on regexes and eligibility
+  phrases.
+
+The fallback never invents a requirement: when the text does not contain a
+clear eligibility sentence it returns an empty list and the matching step marks
+everything ``unclear``.
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+import unicodedata
+from datetime import date
+from typing import Any, Iterable, Sequence
+
+from pydantic import BaseModel, Field
+
+from src.rag.schema import SearchHit
+
+from .llm import LLMError, call_model_json
+from .prompts import EXTRACTION_INSTRUCTIONS, EXTRACTION_SYSTEM_PROMPT
+from .state import Opportunity, Usage
+
+log = logging.getLogger("agent.extraction")
+
+MAX_CRITERIA = 10
+MAX_EVIDENCE_CHARS = 500
+MAX_CONTEXT_CHARS = 14_000
+
+
+# Models ---------------------------------------------------------------------
+
+
+class ExtractedCriterion(BaseModel):
+    """One eligibility criterion with the text that supports it."""
+
+    id: str
+    text: str
+    category: str = "other"
+    required: bool = True
+    evidence: str | None = None
+    source_url: str | None = None
+    confidence: float = 0.0
+
+
+class ExtractedRequirements(BaseModel):
+    """Structured reading of one call."""
+
+    criteria: list[ExtractedCriterion] = Field(default_factory=list)
+    required_documents: list[str] = Field(default_factory=list)
+    deadline: str | None = None
+    amount: str | None = None
+    notes: list[str] = Field(default_factory=list)
+    source_url: str | None = None
+    # ``method``/``error`` are bookkeeping fields, not part of the LLM schema.
+    method: str = Field(default="deterministic", exclude=True)
+    error: str | None = Field(default=None, exclude=True)
+
+
+# Text helpers ---------------------------------------------------------------
+
+
+def _fold(text: str) -> str:
+    normalized = unicodedata.normalize("NFKD", text.lower())
+    return "".join(char for char in normalized if not unicodedata.combining(char))
+
+
+def _clean(text: str, limit: int | None = None) -> str:
+    value = " ".join(str(text or "").split())
+    if limit is not None and len(value) > limit:
+        value = value[: limit - 3].rstrip() + "..."
+    return value
+
+
+_SENTENCE_SPLIT = re.compile(r"(?<=[.!?;])\s+|\n+")
+
+
+def _sentences(text: str) -> list[str]:
+    parts = [part.strip(" -•\t") for part in _SENTENCE_SPLIT.split(text or "")]
+    return [part for part in parts if len(part) >= 15]
+
+
+_HEADER_LINE = re.compile(
+    r"^(convocatoria|organismo|tipo|estado|plazo(?:\s+de\s+solicitud)?|"
+    r"importe|sectores|ambito(?:\s+geografico)?|resumen|descripcion|"
+    r"periodo(?:\s+de\s+solicitud)?|bases reguladoras|fecha)\s*:",
+    re.IGNORECASE,
+)
+_STRONG_ELIGIBILITY = re.compile(
+    r"\b(requisit\w*|condici\w*|debe\w*|deber[aá]n?|podr[aá]n?|"
+    r"beneficiari\w*|elegible\w*|solicitante\w*|excluid[oa]s?)\b",
+    re.IGNORECASE,
+)
+
+
+def _is_metadata_line(sentence: str) -> bool:
+    """Drop chunk headers such as ``Convocatoria:`` or ``Importe:``.
+
+    ``Beneficiarios:`` and real eligibility clauses are kept because they say
+    who can apply.  A header with strong eligibility wording is also kept.
+    """
+    if not _HEADER_LINE.match(sentence):
+        return False
+    return not bool(_STRONG_ELIGIBILITY.search(sentence))
+
+
+def _hit_texts(hits: Iterable[SearchHit]) -> list[tuple[str, str | None]]:
+    result: list[tuple[str, str | None]] = []
+    for hit in hits:
+        # Keep line breaks: chunk headers are line-based and collapsing them
+        # turned a whole chunk into one "sentence".
+        text = str(hit.text or "").strip()
+        if text:
+            result.append((text, hit.url))
+    return result
+
+
+def _context(opportunity: Opportunity, hits: Sequence[SearchHit]) -> str:
+    blocks: list[str] = [f"Convocatoria: {opportunity.name}"]
+    if opportunity.organization:
+        blocks.append(f"Organismo: {opportunity.organization}")
+    for number, (text, url) in enumerate(_hit_texts(hits), start=1):
+        header = f"[{number}] {url or 'sin URL'}"
+        blocks.append(f"{header}\n{text}")
+    context = "\n\n".join(blocks)
+    if len(context) > MAX_CONTEXT_CHARS:
+        context = context[: MAX_CONTEXT_CHARS - 3].rstrip() + "..."
+    return context
+
+
+# Deterministic extraction ---------------------------------------------------
+
+_ELIGIBILITY = re.compile(
+    r"\b("
+    r"requisit\w*|condici\w*|debe\w*|deber[aá]n?|podr[aá]n?|podrá|"
+    r"beneficiari\w*|elegible\w*|solicitante\w*|destinatari\w*|dirigid[oa]s?\s+a|"
+    r"excluid[oa]s?|no\s+podr[aá]n?|obligatori\w*|acredit\w*|cumplir|"
+    r"empresa\w*|pyme\w*|startup\w*|entidad\w*|aut[oó]nom\w*|fundaci[oó]n|"
+    r"asociaci[oó]n|cooperativa|sociedad\w*|"
+    r"estar\s+ubicad[oa]s?|domicili\w*|residir|residencia|"
+    r"antig[uü]edad|constituid[oa]s?|"
+    r"facturaci[oó]n|ingresos|volumen\s+de\s+negocio|presupuesto|"
+    r"subvenci[oó]n|ayuda|financiaci[oó]n|"
+    r"plazo|fecha\s+l[ií]mite|"
+    r"documentaci[oó]n|documentos?|anexo\w*|memoria|estatutos?|certificad\w*|"
+    r"declaraci[oó]n\s+responsable|escritura|cuentas\s+anuales|"
+    r"condiciones?\s+de\s+elegibilidad|"
+    r"pourront|b[eé]n[eé]ficiaires?|conditions?\s+d['’]éligibilit[eé]|"
+    r"eligible|applicants?|must|shall"
+    r")\b",
+    re.IGNORECASE,
+)
+
+_DOC_HINTS = re.compile(
+    r"\b(documentaci[oó]n|documentos?|anexo\w*|memoria|estatutos?|certificad\w*|"
+    r"declaraci[oó]n\s+responsable|escritura|presupuesto|cuentas\s+anuales|"
+    r"plan\s+de\s+(?:empresa|negocio)|curr[ií]culum|curr[ií]cul[oa]|cv|"
+    r"cif|dni|nie|justificante|acreditaci[oó]n)\b",
+    re.IGNORECASE,
+)
+
+_DATE_PATTERNS = (
+    re.compile(r"\b(20\d{2})-(\d{2})-(\d{2})\b"),
+    re.compile(r"\b(\d{1,2})[/.](\d{1,2})[/.](20\d{2})\b"),
+    re.compile(
+        r"\b(\d{1,2})\s+de\s+"
+        r"(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|"
+        r"octubre|noviembre|diciembre)\s+de\s+(20\d{2})\b",
+        re.IGNORECASE,
+    ),
+)
+
+_MONTHS = {
+    "enero": 1,
+    "febrero": 2,
+    "marzo": 3,
+    "abril": 4,
+    "mayo": 5,
+    "junio": 6,
+    "julio": 7,
+    "agosto": 8,
+    "septiembre": 9,
+    "octubre": 10,
+    "noviembre": 11,
+    "diciembre": 12,
+}
+
+_AMOUNT = re.compile(
+    r"(?:"
+    r"(?:EUR|€)\s*\d[\d.,]*(?:\s*(?:mill(?:ones?)?|mil))?"
+    r"|"
+    r"\d[\d.,]*\s*(?:€|EUR|euros?)"
+    r"|"
+    r"hasta\s+(?:un\s+m[aá]ximo\s+de\s+)?\d[\d.,]*\s*(?:€|EUR|euros?)"
+    r")",
+    re.IGNORECASE,
+)
+
+_DEADLINE_HINTS = re.compile(
+    r"\b(plazo|fecha\s+l[ií]mite|presentaci[oó]n|solicitudes?|"
+    r"deadline|date\s+limite)\b",
+    re.IGNORECASE,
+)
+
+
+def _parse_date(match: re.Match[str]) -> str | None:
+    groups = match.groups()
+    try:
+        if len(groups) == 3 and groups[0] and groups[0].isdigit():
+            if len(groups[0]) == 4:
+                year, month, day = int(groups[0]), int(groups[1]), int(groups[2])
+            elif not groups[1].isdigit():
+                day = int(groups[0])
+                month = _MONTHS[groups[1].lower()]
+                year = int(groups[2])
+            else:
+                day, month, year = int(groups[0]), int(groups[1]), int(groups[2])
+            return date(year, month, day).isoformat()
+    except (ValueError, KeyError):
+        return None
+    return None
+
+
+def _find_deadline(opportunity: Opportunity, hits: Sequence[SearchHit]) -> str | None:
+    if opportunity.deadline:
+        return str(opportunity.deadline)
+    for hit in hits:
+        if hit.deadline:
+            return str(hit.deadline)
+    for text, _ in _hit_texts(hits):
+        for pattern in _DATE_PATTERNS:
+            match = pattern.search(text)
+            if match:
+                return _parse_date(match) or match.group(0)
+    return None
+
+
+def _find_amount(opportunity: Opportunity, hits: Sequence[SearchHit]) -> str | None:
+    if opportunity.amount:
+        return str(opportunity.amount)
+    for hit in hits:
+        amount_text = hit.metadata.get("amount_text")
+        if amount_text:
+            currency = hit.metadata.get("currency")
+            return " ".join(
+                str(part) for part in (amount_text, currency) if part
+            )
+    for text, _ in _hit_texts(hits):
+        match = _AMOUNT.search(text)
+        if match:
+            return _clean(match.group(0))
+    return None
+
+
+def _documents(opportunity: Opportunity, hits: Sequence[SearchHit]) -> list[str]:
+    documents: list[str] = []
+
+    def add(value: str) -> None:
+        value = _clean(value, 220)
+        key = _fold(value)
+        if value and key not in {_fold(item) for item in documents}:
+            documents.append(value)
+
+    for item in opportunity.required_documents:
+        add(item)
+    for text, _ in _hit_texts(hits):
+        for sentence in _sentences(text):
+            if not _DOC_HINTS.search(sentence):
+                continue
+            if len(sentence) <= 220:
+                add(sentence)
+                continue
+            # Long list: keep the comma-separated items that look like docs.
+            for part in re.split(r"[,;•]|\s+y\s+", sentence):
+                if _DOC_HINTS.search(part) and 4 <= len(part.strip()) <= 120:
+                    add(part)
+    return documents[:12]
+
+
+def _category(text: str) -> str:
+    folded = _fold(text)
+    rules = (
+        ("documents", _DOC_HINTS),
+        (
+            "location",
+            re.compile(
+                r"ubicad|domicili|resid|territorio|municipio|provincia|"
+                r"comunidad|ambito|espana|europa|valencia|region"
+            ),
+        ),
+        (
+            "stage",
+            re.compile(
+                r"etapa|pre-?seed|semilla|seed|startup|pyme|constituid|"
+                r"antiguedad|facturacion|volumen de negocio|tamano"
+            ),
+        ),
+        (
+            "sector",
+            re.compile(
+                r"sector|actividad|tecnolog|digital|inteligencia artificial|"
+                r"\bia\b|agr|turismo|industria|salud|educacion"
+            ),
+        ),
+        (
+            "legal",
+            re.compile(
+                r"sociedad|estatuto|personalidad juridica|forma juridica|"
+                r"autonom|cooperativa|fundacion|asociacion|mercantil"
+            ),
+        ),
+        (
+            "financial",
+            re.compile(
+                r"presupuesto|importe|financi|ingresos|patrimonio|solvencia|"
+                r"subvencion|ayuda|coste|gasto"
+            ),
+        ),
+        (
+            "team",
+            re.compile(
+                r"fundador|socio|equipo|empleado|plantilla|trabajador|"
+                r"participacion|porcentaje"
+            ),
+        ),
+    )
+    for name, pattern in rules:
+        if pattern.search(folded):
+            return name
+    return "other"
+
+
+def _criteria_from_hits(
+    opportunity: Opportunity,
+    hits: Sequence[SearchHit],
+) -> list[ExtractedCriterion]:
+    criteria: list[ExtractedCriterion] = []
+    seen: set[str] = set()
+    for text, url in _hit_texts(hits):
+        for sentence in _sentences(text):
+            if _is_metadata_line(sentence):
+                continue
+            if not _ELIGIBILITY.search(sentence):
+                continue
+            if len(sentence) < 25 or len(sentence) > 600:
+                continue
+            key = _fold(sentence)
+            if key in seen:
+                continue
+            seen.add(key)
+            folded = _fold(sentence)
+            required = not bool(
+                re.search(r"recomend|opcional|no obligatori|voluntari", folded)
+            )
+            criteria.append(
+                ExtractedCriterion(
+                    id=f"c{len(criteria) + 1}",
+                    text=_clean(sentence, 400),
+                    category=_category(sentence),
+                    required=required,
+                    evidence=_clean(sentence, MAX_EVIDENCE_CHARS),
+                    source_url=url or opportunity.url,
+                    confidence=0.35,
+                )
+            )
+            if len(criteria) >= MAX_CRITERIA:
+                return criteria
+    return criteria
+
+
+def deterministic_extract(
+    opportunity: Opportunity,
+    hits: Sequence[SearchHit],
+) -> ExtractedRequirements:
+    """Conservative extraction that never invents data."""
+    return ExtractedRequirements(
+        criteria=_criteria_from_hits(opportunity, hits),
+        required_documents=_documents(opportunity, hits),
+        deadline=_find_deadline(opportunity, hits),
+        amount=_find_amount(opportunity, hits),
+        notes=[],
+        source_url=opportunity.url or (hits[0].url if hits else None),
+        method="deterministic",
+    )
+
+
+# LLM extraction -------------------------------------------------------------
+
+
+def _normalise_llm(
+    requirements: ExtractedRequirements,
+    opportunity: Opportunity,
+    hits: Sequence[SearchHit],
+) -> ExtractedRequirements:
+    """Fill missing evidence/URLs without inventing requirements."""
+    fallback_evidence = ""
+    if hits:
+        fallback_evidence = _clean(hits[0].text, MAX_EVIDENCE_CHARS)
+    fallback_url = opportunity.url or (hits[0].url if hits else None)
+
+    cleaned: list[ExtractedCriterion] = []
+    seen: set[str] = set()
+    for index, criterion in enumerate(requirements.criteria, start=1):
+        text = _clean(criterion.text, 400)
+        if not text:
+            continue
+        key = _fold(text)
+        if key in seen:
+            continue
+        seen.add(key)
+        evidence = _clean(criterion.evidence or "", MAX_EVIDENCE_CHARS)
+        if not evidence:
+            # The model omitted the quote: keep the criterion but make the
+            # missing support visible instead of pretending it was quoted.
+            evidence = fallback_evidence or None
+        cleaned.append(
+            criterion.model_copy(
+                update={
+                    "id": criterion.id or f"c{index}",
+                    "text": text,
+                    "evidence": evidence,
+                    "source_url": criterion.source_url or fallback_url,
+                    "confidence": max(0.0, min(1.0, float(criterion.confidence))),
+                }
+            )
+        )
+    # Guarantee unique ids (the model sometimes repeats "c1").
+    for index, criterion in enumerate(cleaned, start=1):
+        criterion.id = f"c{index}"
+
+    documents = list(requirements.required_documents)
+    for item in opportunity.required_documents:
+        if _fold(item) not in {_fold(existing) for existing in documents}:
+            documents.append(item)
+
+    notes = list(requirements.notes)
+    if not cleaned:
+        notes.append(
+            "El modelo no devolvió requisitos con evidencia; se marca todo "
+            "como no concluyente."
+        )
+
+    return ExtractedRequirements(
+        criteria=cleaned[:MAX_CRITERIA],
+        required_documents=documents[:12],
+        deadline=requirements.deadline or _find_deadline(opportunity, hits),
+        amount=requirements.amount or _find_amount(opportunity, hits),
+        notes=notes,
+        source_url=requirements.source_url or fallback_url,
+        method="llm",
+    )
+
+
+def _llm_extract(
+    opportunity: Opportunity,
+    hits: Sequence[SearchHit],
+    *,
+    llm_model: str,
+    usage: Usage | None,
+) -> ExtractedRequirements:
+    prompt = (
+        f"{EXTRACTION_INSTRUCTIONS}\n\n"
+        f"FRAGMENTOS:\n{_context(opportunity, hits)}"
+    )
+    payload = call_model_json(
+        prompt,
+        system=EXTRACTION_SYSTEM_PROMPT,
+        response_model=ExtractedRequirements,
+        model=llm_model,
+        usage=usage,
+    )
+    parsed = ExtractedRequirements.model_validate(payload)
+    return _normalise_llm(parsed, opportunity, hits)
+
+
+# Public API -----------------------------------------------------------------
+
+
+def extract_requirements(
+    opportunity: Opportunity,
+    hits: list[SearchHit],
+    *,
+    llm_model: str | None = None,
+    usage: Usage | None = None,
+) -> ExtractedRequirements:
+    """Extract requirements from retrieved chunks.
+
+    ``llm_model`` is the LiteLLM id.  When it is empty (or the call fails) the
+    deterministic fallback is used, so the pipeline never depends on an API.
+    """
+    hits = list(hits)
+    if llm_model:
+        try:
+            result = _llm_extract(
+                opportunity, hits, llm_model=llm_model, usage=usage
+            )
+            log.info(
+                "LLM extracted %s criteria for %s",
+                len(result.criteria),
+                opportunity.id,
+            )
+            return result
+        except (LLMError, ValueError, TypeError) as exc:
+            log.warning(
+                "LLM extraction failed for %s (%s); using deterministic fallback",
+                opportunity.id,
+                exc,
+            )
+            result = deterministic_extract(opportunity, hits)
+            result.error = str(exc)
+            result.notes = [
+                *result.notes,
+                "La extracción con LLM falló; se usó el fallback determinista.",
+            ]
+            return result
+
+    return deterministic_extract(opportunity, hits)
+
+
+def criteria_as_dicts(requirements: ExtractedRequirements) -> list[dict[str, Any]]:
+    """Small helper used by the evaluation script and tests."""
+    return [criterion.model_dump(mode="json") for criterion in requirements.criteria]

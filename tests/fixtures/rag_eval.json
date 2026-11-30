@@ -1,0 +1,64 @@
+{
+  "profile": {
+    "description": "Plataforma de IA que ayuda a pequeños municipios a reutilizar datos públicos.",
+    "sector": "Civic tech / inteligencia artificial",
+    "stage": "pre-seed",
+    "location": "Valencia, Spain",
+    "budget": "EUR 150,000"
+  },
+  "records": [
+    {
+      "opportunity_id": "fx-1",
+      "title": "Ayudas para digitalización de pymes en Valencia",
+      "url": "https://example.org/fx-1",
+      "text": "Podrán solicitar estas ayudas las pymes ubicadas en la Comunitat Valenciana. El plazo de solicitud termina el 31/12/2026. El importe máximo es de 150.000 euros. Deberán presentar la memoria del proyecto, los estatutos y el certificado de estar al corriente de pagos.",
+      "keywords": ["digitalizacion", "pyme", "valencia"]
+    },
+    {
+      "opportunity_id": "fx-2",
+      "title": "Programa europeo de innovación para startups",
+      "url": "https://example.org/fx-2",
+      "text": "The applicant must be an SME established in an EU Member State. The project must be at TRL 6 or above. The deadline is 2027-03-31 and the maximum grant is EUR 2.5 million. Applicants must submit a technical annex and a consortium agreement.",
+      "keywords": ["innovacion", "startup", "europa", "trl"]
+    },
+    {
+      "opportunity_id": "fx-3",
+      "title": "Premio de emprendimiento social en Madrid",
+      "url": "https://example.org/fx-3",
+      "text": "El proyecto debe estar ubicado en la Comunidad de Madrid. La entidad solicitante debe ser una asociación sin ánimo de lucro. El plazo finaliza el 15 de junio de 2027. Se valorará la memoria de impacto social.",
+      "keywords": ["emprendimiento", "social", "madrid"]
+    },
+    {
+      "opportunity_id": "fx-4",
+      "title": "Subvención para eficiencia energética en industria",
+      "url": "https://example.org/fx-4",
+      "text": "Las empresas del sector industrial podrán solicitar hasta 500.000 euros para proyectos de eficiencia energética. El plazo de presentación termina el 2026-12-31. Deberán aportar el certificado energético y las cuentas anuales.",
+      "keywords": ["energia", "eficiencia", "industria"]
+    }
+  ],
+  "queries": [
+    {
+      "query": "ayudas para digitalizar pymes",
+      "keywords": ["digitaliz", "pyme"]
+    },
+    {
+      "query": "financiación europea para startups innovadoras",
+      "keywords": ["europe", "innovac", "startup"]
+    },
+    {
+      "query": "eficiencia energética para la industria",
+      "keywords": ["eficiencia", "energ", "industria"]
+    }
+  ],
+  "extraction": {
+    "title": "Ayudas para digitalización de pymes en Valencia",
+    "url": "https://example.org/fx-1",
+    "text": "Podrán solicitar estas ayudas las pymes ubicadas en la Comunitat Valenciana. El plazo de solicitud termina el 31/12/2026. El importe máximo es de 150.000 euros. Deberán presentar la memoria del proyecto, los estatutos y el certificado de estar al corriente de pagos.",
+    "expected": {
+      "deadline": "2026-12-31",
+      "amount_contains": "150",
+      "documents_contains": ["memoria", "estatuto", "certificado"],
+      "criteria_contains": ["pymes ubicadas", "Valenciana"]
+    }
+  }
+}

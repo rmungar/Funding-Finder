@@ -1,0 +1,206 @@
+"""Configuration for the RAG layer.
+
+Every value is read at call time (never at import time) so the CLI, the agent
+pipeline and tests can override it with environment variables.  The defaults
+follow ``Tutorial RAG.ipynb``: ``Qwen/Qwen3-Embedding-0.6B``, 256-token chunks,
+Chroma with cosine distance and a 16-document embedding batch.
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+# Repository root: src/rag/config.py -> src/rag -> src -> root
+ROOT = Path(__file__).resolve().parents[2]
+
+# Load `.env` once so the CLI, the agent pipeline and the UI share the same
+# configuration.  ``load_dotenv`` never overrides variables that are already
+# set, so tests and CI can still inject values directly.
+try:  # pragma: no cover - depends on the optional import
+    from dotenv import load_dotenv
+
+    load_dotenv(ROOT / ".env")
+except ImportError:  # pragma: no cover
+    pass
+
+DEFAULT_DATASET_ID = "Funding-finder/Funding_Finder_Dataset"
+DEFAULT_PARQUET_FILE = "all_funding_oportunities.parquet"  # name used by the CI export
+DEFAULT_EMBEDDING_MODEL = "Qwen/Qwen3-Embedding-0.6B"
+DEFAULT_COLLECTION = "funding_opportunities"
+
+
+def _str(name: str, default: str) -> str:
+    value = os.getenv(name)
+    return value.strip() if value and value.strip() else default
+
+
+def _bool(name: str, default: bool = False) -> bool:
+    value = os.getenv(name)
+    if value is None or not value.strip():
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "y", "on", "si", "sí"}
+
+
+def _int(name: str, default: int) -> int:
+    value = os.getenv(name)
+    if value is None or not value.strip():
+        return default
+    try:
+        return int(value)
+    except ValueError:
+        return default
+
+
+def _float(name: str, default: float) -> float:
+    value = os.getenv(name)
+    if value is None or not value.strip():
+        return default
+    try:
+        return float(value)
+    except ValueError:
+        return default
+
+
+# Dataset -------------------------------------------------------------------
+
+
+def dataset_id() -> str:
+    """Hugging Face dataset that holds the published parquet."""
+    return _str("RAG_DATASET_ID", DEFAULT_DATASET_ID)
+
+
+def parquet_filename() -> str:
+    """Preferred parquet file inside the dataset repository."""
+    return _str("RAG_PARQUET_FILE", DEFAULT_PARQUET_FILE)
+
+
+def dataset_split() -> str:
+    """Split name used when falling back to the datasets-server parquet URL."""
+    return _str("RAG_DATASET_SPLIT", "train")
+
+
+def cache_dir() -> Path:
+    """Local cache for the downloaded parquet (ignored by git)."""
+    raw = os.getenv("RAG_CACHE_DIR", str(ROOT / "data" / "rag_cache"))
+    return Path(raw).expanduser().resolve()
+
+
+# Index ---------------------------------------------------------------------
+
+
+def index_dir() -> Path:
+    """Directory that holds the Chroma database and the ingest manifest."""
+    raw = os.getenv("RAG_INDEX_DIR", str(ROOT / "data" / "rag_index"))
+    return Path(raw).expanduser().resolve()
+
+
+def collection_name() -> str:
+    return _str("RAG_COLLECTION", DEFAULT_COLLECTION)
+
+
+def index_max_age_days() -> int:
+    """Maximum age of the index before ``stats()``/``doctor`` warn."""
+    return _int("RAG_INDEX_MAX_AGE_DAYS", 30)
+
+
+# Embeddings ----------------------------------------------------------------
+
+
+def embedding_model() -> str:
+    return _str("RAG_EMBEDDING_MODEL", DEFAULT_EMBEDDING_MODEL)
+
+
+def embedding_device() -> str:
+    """``cpu``, ``cuda`` or ``auto`` (sentence-transformers decides)."""
+    return _str("RAG_EMBEDDING_DEVICE", "auto")
+
+
+def embedding_batch_size() -> int:
+    return _int("RAG_EMBEDDING_BATCH_SIZE", 16)
+
+
+def query_instruction() -> str:
+    """Optional instruction prepended to queries (Qwen3-Embedding style).
+
+    Empty by default, exactly like the notebook, which calls ``encode_query``
+    without an instruction.
+    """
+    return _str("RAG_QUERY_INSTRUCTION", "")
+
+
+# Chunking ------------------------------------------------------------------
+
+
+def max_tokens() -> int:
+    """Chunk size in tokens, matching the notebook's ``max_tokens=256``."""
+    return _int("RAG_MAX_TOKENS", 256)
+
+
+def chunk_overlap() -> int:
+    return _int("RAG_CHUNK_OVERLAP", 32)
+
+
+def max_chunks_per_document() -> int:
+    """Safety cap for unusually long records (0 disables the cap)."""
+    return _int("RAG_MAX_CHUNKS_PER_DOC", 12)
+
+
+# Retrieval -----------------------------------------------------------------
+
+
+def top_k() -> int:
+    return _int("RAG_TOP_K", 5)
+
+
+def candidate_k() -> int:
+    return _int("RAG_CANDIDATE_K", 20)
+
+
+def rrf_k() -> int:
+    """Constant of Reciprocal Rank Fusion (the notebook concatenated lists)."""
+    return _int("RAG_RRF_K", 60)
+
+
+def use_rrf() -> bool:
+    return _bool("RAG_USE_RRF", True)
+
+
+# Generation ----------------------------------------------------------------
+
+
+def llm_model() -> str:
+    """LiteLLM model id.  Empty means deterministic extractive answers."""
+    return _str("RAG_LLM_MODEL", "")
+
+
+def llm_api_base() -> str:
+    return _str("RAG_LLM_API_BASE", "")
+
+
+def llm_api_key() -> str:
+    return _str("RAG_LLM_API_KEY", "")
+
+
+def llm_temperature() -> float:
+    return _float("RAG_LLM_TEMPERATURE", 0.0)
+
+
+def llm_max_tokens() -> int:
+    return _int("RAG_LLM_MAX_TOKENS", 700)
+
+
+def llm_timeout() -> float:
+    return _float("RAG_LLM_TIMEOUT", 60.0)
+
+
+# Agent integration ---------------------------------------------------------
+
+
+def agent_enabled() -> bool:
+    """Whether the pipeline should use the real index instead of mock data."""
+    return _bool("RAG_AGENT_ENABLED", False)
+
+
+def agent_result_limit() -> int:
+    return _int("RAG_AGENT_RESULT_LIMIT", 10)
