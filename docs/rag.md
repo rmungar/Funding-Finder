@@ -162,6 +162,71 @@ If the model is empty, unreachable or keeps returning invalid JSON, both steps
 fall back to conservative deterministic rules. A failed extraction never stops
 the pipeline.
 
+## How requirements are extracted and matched
+
+Extraction works per opportunity, never per isolated chunk: the retrieved
+chunks of the same call are joined first, so a requirement split across two
+chunks is still complete. With a model configured, it returns JSON with the
+criteria (`text`, `category`, `required`, `evidence`, `source_url`), required
+documents, deadline, amount and notes; the answer is validated with Pydantic
+and one repair request is made if it is not valid JSON.
+
+Without a model, the deterministic extractor keeps sentences that contain
+eligibility cues such as *requisito*, *condición*, *debe*, *podrá*,
+*beneficiario*, *elegible*, *solicitante* or *excluido*. It ignores metadata
+headers (`Convocatoria:`, `Importe:`, …), extracts required documents
+(*memoria*, *estatutos*, *certificado*, …), deadlines (ISO dates,
+`DD/MM/YYYY` and Spanish month names) and money amounts. Every criterion keeps
+the original sentence as evidence and the official URL.
+
+Matching compares each criterion with the profile fields `description`,
+`sector`, `stage`, `location` and `budget`, using simple categories:
+
+* **location** — the profile location against a geographic requirement;
+* **stage** — the profile stage against the stage named in the call;
+* **financial** — the profile budget against a stated limit;
+* **sector** — the profile activity against the sectors or activities in the
+  criterion;
+* **other** — no reliable rule, so the verdict stays `unclear`.
+
+The rules are intentionally strict. `met` requires both explicit evidence in
+the call and support in the profile; `not_met` requires an explicit
+contradiction, such as a France-only call and a Valencia profile; anything
+missing, ambiguous or unsupported is `unclear`. If a model suggests `met`
+without evidence, the pipeline downgrades it to `unclear`. These verdicts are a
+reading aid, not an eligibility decision.
+
+The run records four status fields, exported in the report's **Data quality**
+block:
+
+| Field | Values | Meaning |
+|---|---|---|
+| `rag_status` | `ok`, `error`, `disabled` | retrieval result |
+| `extraction_status` | `ok`, `fallback`, `error`, `disabled` | structured extraction result |
+| `matching_status` | `ok`, `error`, `disabled` | profile matching result |
+| `index_status` | `ok`, `stale`, `error`, `unknown` | index health at retrieval time |
+
+## Configuration
+
+All settings are read at call time from the environment (`src/rag/config.py`),
+so the CLI and the agent see the same values. `.env.example` documents every
+variable; the most important groups are the corpus and index
+(`RAG_DATASET_ID`, `RAG_INDEX_DIR`, `RAG_INDEX_MAX_AGE_DAYS`), embeddings and
+chunking (`RAG_EMBEDDING_MODEL`, `RAG_MAX_TOKENS`, `RAG_CHUNK_OVERLAP`),
+retrieval (`RAG_TOP_K`, `RAG_CANDIDATE_K`, `RAG_USE_RRF`, `RAG_RRF_K`),
+generation and LLM (`RAG_LLM_MODEL`, `RAG_LLM_API_BASE`, `RAG_LLM_API_KEY`) and
+agent integration (`RAG_AGENT_ENABLED`, `RAG_AGENT_RESULT_LIMIT`).
+
+## Known limitations
+
+The dataset contains the text of each call, not a structured eligibility table,
+so extraction depends on how clearly the call states its requirements. The
+deterministic extractor is conservative and may return zero criteria for a
+short or badly formatted record; matching is limited to the profile fields
+above and cannot judge documents, legal form or project quality. The LLM path
+is covered by mocked tests, not by a live provider in CI. Always confirm the
+deadline, amount and requirements in the official call before applying.
+
 ## Agent pipeline
 
 Set `RAG_AGENT_ENABLED=1` and the pipeline starts with a `retrieve` step:
