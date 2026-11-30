@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from . import config
-from .embeddings import Embedder
+from .embeddings import Embedder, RemoteEmbedder, build_embedder
 from .generator import generate
 from .retriever import HybridRetriever
 from .schema import Citation, RagAnswer, SearchHit
@@ -45,16 +45,16 @@ class RagService:
         self.collection = collection or config.collection_name()
         self.embedding_model = embedding_model or config.embedding_model()
         self.llm_model = llm_model if llm_model is not None else config.llm_model()
-        self._embedder: Embedder | None = None
+        self._embedder: Embedder | RemoteEmbedder | None = None
         self._store: VectorStore | None = None
         self._retriever: HybridRetriever | None = None
 
     # Lazy components --------------------------------------------------------
 
     @property
-    def embedder(self) -> Embedder:
+    def embedder(self) -> Embedder | RemoteEmbedder:
         if self._embedder is None:
-            self._embedder = Embedder(self.embedding_model)
+            self._embedder = build_embedder(self.embedding_model)
         return self._embedder
 
     @property
@@ -236,8 +236,9 @@ class RagService:
         )
         add(
             "dimension",
-            stats.get("dimension") == 1024,
-            f"dimension={stats.get('dimension')}",
+            bool(stats.get("dimension")),
+            f"dimension={stats.get('dimension') or 'unknown'} "
+            f"({stats.get('embedding_model')})",
         )
         add(
             "freshness",

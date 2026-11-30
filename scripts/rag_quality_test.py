@@ -96,10 +96,10 @@ def main() -> int:
     stats = service.stats()
     check(service.available(), "the index is available")
     check(stats["chunks"] >= args.min_chunks, f"the index has {stats['chunks']} chunks")
-    check(stats["dimension"] == 1024, "embeddings have 1024 dimensions")
+    check(stats["dimension"] is not None, f"embeddings have {stats['dimension']} dimensions")
     check(
-        stats["embedding_model"] == "Qwen/Qwen3-Embedding-0.6B",
-        "the manifest records Qwen3-Embedding-0.6B",
+        bool(stats["embedding_model"]),
+        f"the manifest records {stats['embedding_model']}",
     )
     manifest = stats["manifest"] or {}
     check(bool(manifest), "the ingest manifest exists")
@@ -143,7 +143,7 @@ def main() -> int:
     # 2. Embedding sanity ---------------------------------------------------
     print("\n== embeddings ==")
     query_vec = service.embedder.encode_query("subvenciones para digitalización")
-    check(len(query_vec) == 1024, "query embedding has 1024 values")
+    check(len(query_vec) == stats["dimension"], f"query embedding has {stats['dimension']} values")
     check(abs(float(np.linalg.norm(query_vec)) - 1.0) < 1e-3, "query vectors are L2-normalized")
     doc_vecs = service.embedder.encode_documents(["texto de prueba", "texto de prueba"])
     check(abs(float(np.dot(doc_vecs[0], doc_vecs[1])) - 1.0) < 1e-3, "identical texts give identical vectors")

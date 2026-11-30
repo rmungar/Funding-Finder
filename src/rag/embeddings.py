@@ -1,19 +1,30 @@
-"""Embedding model wrapper (``Qwen/Qwen3-Embedding-0.6B``).
+"""Embedding model wrappers.
 
-The notebook loads the model with ``sentence-transformers`` and uses
-``encode_query`` / ``encode_document``.  This wrapper keeps that behaviour,
-normalizes the vectors (cosine distance) and exposes the tokenizer so the
-chunker uses the same token boundaries as the model.
+``Embedder`` loads ``Qwen/Qwen3-Embedding-0.6B`` locally with
+``sentence-transformers``.  ``RemoteEmbedder`` sends the same texts to an
+OpenAI-compatible ``/embeddings`` endpoint (OpenRouter by default), so ingest and
+search work on a machine without a GPU.  ``build_embedder`` picks one from
+``RAG_EMBEDDING_BACKEND``.
+
+Both classes expose ``encode_query``, ``encode_documents``, ``encode_ids`` and
+``decode_ids``.  The remote one tokenizes with the regex tokenizer, so chunking
+works without downloading the Qwen tokenizer.
 """
 
 from __future__ import annotations
 
 import logging
+import time
 from typing import Sequence
 
+import requests
+
 from . import config
+from .chunking import RegexTokenizer
 
 log = logging.getLogger("rag.embeddings")
+
+_RETRY_STATUS = {408, 409, 429, 500, 502, 503, 504}
 
 
 class EmbeddingError(RuntimeError):
@@ -122,3 +133,169 @@ class Embedder:
 
     def decode_ids(self, ids: Sequence[int]) -> str:
         return str(self._model.tokenizer.decode(list(ids), skip_special_tokens=True))
+
+
+class RemoteEmbedder:
+    """OpenRouter (or any OpenAI-compatible) ``/embeddings`` client."""
+
+    def __init__(
+        self,
+        model_name: str | None = None,
+        *,
+        api_base: str | None = None,
+        api_key: str | None = None,
+        batch_size: int | None = None,
+        timeout: float = 120.0,
+        max_retries: int = 3,
+    ) -> None:
+        self.model_name = model_name or config.embedding_model()
+        self.api_base = (api_base or config.embedding_api_base()).rstrip("/")
+        self.api_key = api_key if api_key is not None else config.embedding_api_key()
+        if not self.api_key:
+            raise EmbeddingError(
+                "No embedding API key: set OPENROUTER_API_KEY (or "
+                "RAG_EMBEDDING_API_KEY) in .env, or RAG_EMBEDDING_BACKEND=local."
+            )
+        self.batch_size = max(1, batch_size or config.embedding_batch_size())
+        self.timeout = timeout
+        self.max_retries = max(1, max_retries)
+        self.dimension = 0
+        tokenizer = RegexTokenizer()
+        self._encode, self._decode = tokenizer.encode, tokenizer.decode
+
+    # Encoding ---------------------------------------------------------------
+
+    def encode_documents(
+        self,
+        texts: Sequence[str],
+        *,
+        batch_size: int | None = None,
+    ):
+        """Return L2-normalized document embeddings as a 2-D ``numpy`` array."""
+        return self._embed(
+            list(texts),
+            "document",
+            batch_size=batch_size or self.batch_size,
+        )
+
+    def encode_query(self, text: str):
+        """Return the L2-normalized embedding of one query."""
+        return self._embed([text], "query", batch_size=1)[0]
+
+    # Tokenizer --------------------------------------------------------------
+
+    def encode_ids(self, text: str) -> list[str]:
+        return self._encode(text)
+
+    def decode_ids(self, ids: Sequence[str]) -> str:
+        return self._decode(ids)
+
+    # HTTP -------------------------------------------------------------------
+
+    def _embed(
+        self,
+        texts: list[str],
+        input_type: str,
+        *,
+        batch_size: int,
+    ):
+        import numpy as np
+
+        if not texts:
+            return np.zeros((0, self.dimension), dtype="float32")
+        vectors: list[list[float]] = []
+        for start in range(0, len(texts), batch_size):
+            vectors.extend(
+                self._request(texts[start : start + batch_size], input_type)
+            )
+        array = np.asarray(vectors, dtype="float32")
+        norms = np.linalg.norm(array, axis=1, keepdims=True)
+        array /= np.maximum(norms, 1e-12)
+        self.dimension = int(array.shape[1])
+        return array
+
+    def _request(self, texts: list[str], input_type: str) -> list[list[float]]:
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json",
+        }
+        payload = {"model": self.model_name, "input": texts, "input_type": input_type}
+        error = ""
+        for attempt in range(1, self.max_retries + 1):
+            response = None
+            try:
+                response = requests.post(
+                    f"{self.api_base}/embeddings",
+                    json=payload,
+                    headers=headers,
+                    timeout=self.timeout,
+                )
+            except requests.RequestException as exc:
+                error = str(exc)
+            else:
+                if response.ok:
+                    data = response.json().get("data") or []
+                    if len(data) != len(texts):
+                        raise EmbeddingError(
+                            f"{self.model_name} returned {len(data)} vectors for "
+                            f"{len(texts)} inputs."
+                        )
+                    # The API may answer out of order; `index` is authoritative.
+                    ordered = sorted(data, key=lambda item: item.get("index", 0))
+                    return [item["embedding"] for item in ordered]
+                error = _response_error(response)
+                if response.status_code not in _RETRY_STATUS:
+                    raise EmbeddingError(
+                        f"Embedding request failed for {self.model_name}: {error}"
+                    )
+            if attempt < self.max_retries:
+                delay = _retry_delay(response, attempt)
+                log.warning(
+                    "Embedding attempt %s/%s failed (%s); retrying in %.1fs",
+                    attempt,
+                    self.max_retries,
+                    error,
+                    delay,
+                )
+                time.sleep(delay)
+        raise EmbeddingError(
+            f"Embedding request failed after {self.max_retries} attempts "
+            f"({self.model_name}): {error}"
+        )
+
+
+def build_embedder(
+    model_name: str | None = None,
+    *,
+    batch_size: int | None = None,
+) -> Embedder | RemoteEmbedder:
+    """Return the embedder selected by ``RAG_EMBEDDING_BACKEND``."""
+    backend = config.embedding_backend()
+    if backend == "local":
+        return Embedder(model_name, batch_size=batch_size)
+    if backend == "openrouter":
+        return RemoteEmbedder(model_name, batch_size=batch_size)
+    raise EmbeddingError(
+        f"Unknown RAG_EMBEDDING_BACKEND={backend!r}; use 'openrouter' or 'local'."
+    )
+
+
+def _response_error(response) -> str:
+    try:
+        payload = response.json()
+    except ValueError:
+        return f"{response.status_code}: {response.text[:200]}"
+    error = payload.get("error")
+    message = error.get("message") if isinstance(error, dict) else error
+    return f"{response.status_code}: {message or payload}"
+
+
+def _retry_delay(response, attempt: int) -> float:
+    if response is not None:
+        retry_after = response.headers.get("Retry-After")
+        if retry_after:
+            try:
+                return max(0.0, float(retry_after))
+            except ValueError:
+                pass
+    return float(2 ** (attempt - 1))

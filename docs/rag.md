@@ -7,7 +7,7 @@ The implementation follows `Tutorial RAG.ipynb`:
 
 | Notebook step | Here |
 |---|---|
-| `Qwen/Qwen3-Embedding-0.6B` with `encode_query` / `encode_document` | `src/rag/embeddings.py` (same model, L2-normalized vectors) |
+| `Qwen/Qwen3-Embedding-0.6B` with `encode_query` / `encode_document` | `src/rag/embeddings.py`: free OpenRouter embeddings by default, the same Qwen model locally |
 | `HybridChunker` with `max_tokens=256` + `contextualize` | `src/rag/chunking.py` (record-aware, header in every chunk) |
 | Chroma persistent collection with `hnsw.space=cosine` | `src/rag/store.py` |
 | Vector search + BM25 + merge | `src/rag/retriever.py` (RRF by default) |
@@ -41,6 +41,10 @@ row per opportunity from BDNS, EU Funding & Tenders and French aids).
   split section by section with 32-token overlap, and every window keeps the
   header (`Convocatoria`, `Organismo`, `Plazo`, `Importe`, …) so it is
   self-contained.
+* With the remote backend the tokenizer is `RegexTokenizer` (words and
+  punctuation), so a 256-token chunk is a little longer in text than a
+  256-subword Qwen chunk — still far below the model's 32k context. Chunking
+  never leaves the machine.
 * `is_active` is computed at ingest time with the same rule as the dbt staging
   models: `is_stale`, `is_open=false`, a closed status or an expired deadline
   mark the call inactive. The retriever also drops calls whose deadline passed
@@ -50,14 +54,50 @@ row per opportunity from BDNS, EU Funding & Tenders and French aids).
 
 ```powershell
 python -m pip install -r requirements.txt
-Copy-Item .env.example .env
 ```
 
-The embedding model needs ~1.2 GB on the first run and is cached by Hugging
-Face. `torch` installs the CPU build from PyPI; `RAG_EMBEDDING_DEVICE=auto`
-(the default) uses a CUDA build when one is installed (see *Performance*).
+With the default `RAG_EMBEDDING_BACKEND=openrouter` no model is downloaded:
+chunks are tokenized with `RegexTokenizer` and only the embeddings and the
+answer cross the network. Set `OPENROUTER_API_KEY` in `.env` (a free account is
+enough).
 
-### Performance
+The `local` backend loads `Qwen/Qwen3-Embedding-0.6B` (~1.2 GB) the first time
+and caches it in Hugging Face. `torch` installs the CPU build from PyPI;
+`RAG_EMBEDDING_DEVICE=auto` (the default) uses a CUDA build when one is
+installed (see *Performance*).
+
+### Free remote embeddings (default)
+
+`nvidia/nemotron-3.5-embed-1b:free` through OpenRouter: 2048 dimensions, 32k
+tokens of context, no GPU. The full corpus (~31k chunks) is **31 requests** at
+1024 chunks per request (16 at 2048), which fits the free tier in one day.
+
+| Setting | Free tier |
+|---|---|
+| Requests/minute | 20 |
+| Requests/day | 50 (shared with free chat models) |
+
+Free-model requests are shared between embeddings and chat: **20/minute and
+50/day** while the account has purchased less than $10 in credits, 1,000/day
+after a one-time $10 top-up. One full ingest (~31 requests) leaves about 19
+requests for that day, and each `ask` costs two (one query embedding, one
+answer). Raise `RAG_EMBEDDING_BATCH_SIZE` to spend fewer requests, or use the
+paid escape hatch: one line in `.env` (`openai/text-embedding-3-small`, ~$0.20
+for the full corpus) followed by `ingest --rebuild`.
+
+`input_type=document` is sent for chunks and `input_type=query` for searches;
+the Nemotron models apply different prefixes to each. Other providers ignore
+the field. Switching the model always requires a rebuild: vectors are not
+portable between models.
+
+### Local embeddings
+
+```dotenv
+RAG_EMBEDDING_BACKEND=local
+RAG_EMBEDDING_MODEL=Qwen/Qwen3-Embedding-0.6B
+```
+
+### Performance (local backend)
 
 `Qwen3-Embedding-0.6B` costs roughly **6–7 s per 256-token chunk on CPU**
 (measured on a Ryzen 7 5700G with the PyPI CPU wheel). The full parquet is
@@ -83,13 +123,13 @@ the full corpus in minutes instead of days.
 ## Build the index
 
 ```powershell
-# quick validation: first 200 rows, fresh collection
+# quick validation: first 200 rows, fresh collection (2 remote requests)
 python -m src.rag.cli ingest --limit 200 --rebuild
 
-# inspect the chunks without loading the model
+# inspect the chunks without calling the embedding API
 python -m src.rag.cli ingest --limit 5 --dry-run
 
-# full corpus (~21k opportunities)
+# full corpus (~21k opportunities, ~31k chunks = 31 remote requests)
 python -m src.rag.cli ingest --rebuild
 
 # index health (chunks, model, age, staleness, warnings)
@@ -137,11 +177,33 @@ answer, so the whole pipeline can be tested without API keys.
 
 ## Configure the LLM
 
-Any LiteLLM model works:
+Any LiteLLM model works. The default free setup uses `OPENROUTER_API_KEY`
+already in `.env`:
 
 ```dotenv
-RAG_LLM_MODEL=openai/gpt-4o-mini
-# or a free/local OpenAI-compatible server:
+OPENROUTER_API_KEY=sk-or-v1-...
+RAG_LLM_MODEL=openrouter/particle-ai/particle-1:free
+```
+
+Keep the `openrouter/` prefix: LiteLLM routes by prefix, so
+`RAG_LLM_MODEL=openai/gpt-4o-mini` would call OpenAI directly and fail without
+an OpenAI key. `RAG_LLM_API_BASE` is not needed for OpenRouter.
+`RAG_LLM_API_KEY` still takes precedence if both keys are set.
+
+Free chat models share the 50 requests/day free quota and are sometimes
+rate-limited upstream. A failed or empty answer falls back to the deterministic
+extractive answer with a warning, so `ask` still returns something grounded.
+For reliable answers swap one line:
+
+```dotenv
+RAG_LLM_MODEL=openrouter/openai/gpt-4o-mini   # paid, cents per answer
+```
+
+Other providers and a local OpenAI-compatible server:
+
+```dotenv
+RAG_LLM_MODEL=groq/llama-3.3-70b-versatile
+# or
 RAG_LLM_MODEL=openai/my-local-model
 RAG_LLM_API_BASE=http://127.0.0.1:1234/v1
 RAG_LLM_API_KEY=not-needed
@@ -209,13 +271,15 @@ block:
 ## Configuration
 
 All settings are read at call time from the environment (`src/rag/config.py`),
-so the CLI and the agent see the same values. `.env.example` documents every
-variable; the most important groups are the corpus and index
+so the CLI and the agent see the same values. Every variable has a default;
+create `.env` to override. The most important groups are the corpus and index
 (`RAG_DATASET_ID`, `RAG_INDEX_DIR`, `RAG_INDEX_MAX_AGE_DAYS`), embeddings and
-chunking (`RAG_EMBEDDING_MODEL`, `RAG_MAX_TOKENS`, `RAG_CHUNK_OVERLAP`),
-retrieval (`RAG_TOP_K`, `RAG_CANDIDATE_K`, `RAG_USE_RRF`, `RAG_RRF_K`),
-generation and LLM (`RAG_LLM_MODEL`, `RAG_LLM_API_BASE`, `RAG_LLM_API_KEY`) and
-agent integration (`RAG_AGENT_ENABLED`, `RAG_AGENT_RESULT_LIMIT`).
+chunking (`RAG_EMBEDDING_BACKEND`, `RAG_EMBEDDING_MODEL`,
+`RAG_EMBEDDING_API_KEY`, `RAG_EMBEDDING_BATCH_SIZE`, `RAG_MAX_TOKENS`,
+`RAG_CHUNK_OVERLAP`), retrieval (`RAG_TOP_K`, `RAG_CANDIDATE_K`, `RAG_USE_RRF`,
+`RAG_RRF_K`), generation and LLM (`RAG_LLM_MODEL`, `RAG_LLM_API_BASE`,
+`RAG_LLM_API_KEY` or `OPENROUTER_API_KEY`) and agent integration
+(`RAG_AGENT_ENABLED`, `RAG_AGENT_RESULT_LIMIT`).
 
 ## Known limitations
 
@@ -338,8 +402,13 @@ fake store and retriever. None of these tests need a model, network or API key.
 | Symptom | Fix |
 |---|---|
 | `The index is empty` | Run `python -m src.rag.cli ingest`. |
-| `sentence-transformers is not installed` | `pip install -r requirements.txt`. |
-| Very slow ingest | Use `--limit` for development, or `RAG_EMBEDDING_DEVICE=cuda`. |
+| `sentence-transformers is not installed` | Only needed for `RAG_EMBEDDING_BACKEND=local`; `pip install -r requirements.txt`. |
+| Very slow ingest | Use `--limit` for development, or `RAG_EMBEDDING_DEVICE=cuda` with the local backend. |
+| `No embedding API key` | Set `OPENROUTER_API_KEY` in `.env`, or use `RAG_EMBEDDING_BACKEND=local`. |
+| `429` while ingesting | Free tier: 20 req/min, 50 req/day. Resume later (`ingest` is idempotent), lower `RAG_EMBEDDING_BATCH_SIZE`, or use a paid model. |
 | `Chroma query failed` | Delete `data/rag_index/` and run `ingest --rebuild`. |
 | `Expected operand value to be an int or a float` | Chroma only compares numbers; deadlines are ISO strings. Use `active_only` / `--all` instead of a `$lt` date filter. |
-| Answers without an LLM | Expected: set `RAG_LLM_MODEL` for generative answers. |
+| Answers are the extractive list | `RAG_LLM_MODEL` empty, the free model was rate-limited, or it returned nothing. Check the warning; set a paid model for reliable answers. |
+| `manifest model ... differs` | The embedding model changed; run `ingest --rebuild`. |
+| OpenRouter returns `No auth credentials found` | Set `OPENROUTER_API_KEY` (or `RAG_LLM_API_KEY`) in `.env`. |
+| OpenRouter returns `model not found` | Use the `openrouter/<vendor>/<model>` id from openrouter.ai/models. |

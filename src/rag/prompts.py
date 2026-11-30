@@ -26,6 +26,7 @@ Reglas obligatorias:
    convocatorias cuando haya más de una."""
 
 EXTRACTIVE_HEADER = (
-    "No hay un modelo de generación configurado (`RAG_LLM_MODEL`), así que "
-    "devuelvo las convocatorias más relevantes recuperadas del índice:"
+    "No hay un modelo de generación configurado o no ha respondido "
+    "(`RAG_LLM_MODEL`), así que devuelvo las convocatorias más relevantes "
+    "recuperadas del índice:"
 )

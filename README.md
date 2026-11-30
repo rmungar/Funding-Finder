@@ -172,7 +172,7 @@ Requirements: Python 3.11 or newer (the RAG layer was validated on 3.14).
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env      # optional until the model wrapper is connected
+# then create .env with OPENROUTER_API_KEY (see "Environment variables")
 ```
 
 This iteration ships the headless pipeline: the run pauses at the human
@@ -195,13 +195,15 @@ JSON, injects human decisions, and checks that the final report is exported.
 
 `src/rag/` indexes the parquet published in
 [`Funding-finder/Funding_Finder_Dataset`](https://huggingface.co/datasets/Funding-finder/Funding_Finder_Dataset)
-with the same model and chunking as `Tutorial RAG.ipynb` (Qwen3-Embedding-0.6B,
-256-token chunks, Chroma + BM25). See [`docs/rag.md`](docs/rag.md) for the full
-guide.
+with the same chunking as `Tutorial RAG.ipynb` (256-token chunks, Chroma +
+BM25). Embeddings and answers run on free OpenRouter models by default
+(`OPENROUTER_API_KEY`), so no GPU or model download is needed;
+`RAG_EMBEDDING_BACKEND=local` switches back to `Qwen3-Embedding-0.6B` on
+`sentence-transformers`. See [`docs/rag.md`](docs/rag.md) for the full guide.
 
 ```bash
 python -m src.rag.cli ingest --limit 200     # quick validation
-python -m src.rag.cli ingest --rebuild       # full corpus (~21k rows, ~43k chunks)
+python -m src.rag.cli ingest --rebuild       # full corpus (~21k rows, ~31k chunks)
 python -m src.rag.cli ask "¿Hay ayudas para una startup de IA?"
 python -m src.rag.cli stats                  # chunks, model, age, staleness
 python -m src.rag.cli doctor                 # index + freshness + LLM checks
@@ -210,8 +212,11 @@ python scripts/rag_quality_test.py           # quality checks on a full index
 python scripts/rag_eval.py --unit-only       # reproducible eval, no model/network
 ```
 
-Answers are extractive until `RAG_LLM_MODEL` is set in `.env`. Setting
-`RAG_AGENT_ENABLED=1` makes the agent pipeline start with a `retrieve` step and
+Free-tier requests are shared: ~50/day for the whole RAG (one full ingest is
+~31), 1,000/day after a $10 top-up. If the answer model is rate-limited, `ask`
+returns the grounded extractive answer instead of failing.
+
+Setting `RAG_AGENT_ENABLED=1` makes the agent pipeline start with a `retrieve` step and
 use real opportunities instead of the synthetic ones. The pipeline then
 extracts structured requirements from each call and compares them with the
 profile: `met` only with explicit evidence, `not_met` only on a contradiction,
@@ -240,7 +245,7 @@ src/rag/
   config.py         # RAG_* environment variables
   dataset.py        # HF parquet download and normalization
   chunking.py       # structure-aware 256-token chunks
-  embeddings.py     # Qwen3-Embedding-0.6B wrapper
+  embeddings.py     # OpenRouter remote embedder + local Qwen3 wrapper
   store.py          # Chroma collection (cosine)
   retriever.py      # vector + BM25 hybrid search
   generator.py      # LiteLLM prompt and extractive fallback
@@ -269,7 +274,6 @@ tests/
   test_rag_service.py # stats / doctor / search / ask contract
 .github/workflows/rag.yml  # model-free smoke + eval + pytest
 requirements.txt
-.env.example
 ```
 
 ### What is mocked
@@ -284,9 +288,21 @@ requirements.txt
 
 ### Environment variables
 
-Copy `.env.example` to `.env`. The walking skeleton and the deterministic RAG
-fallback run without keys; `RAG_LLM_MODEL` (plus provider credentials) enables
-generative answers, extraction and matching. `.env` is ignored by git.
+Create `.env` yourself (it is ignored by git). The default free setup only
+needs these values:
+
+```dotenv
+OPENROUTER_API_KEY=sk-or-v1-...
+RAG_EMBEDDING_BACKEND=openrouter
+RAG_EMBEDDING_MODEL=nvidia/nemotron-3.5-embed-1b:free
+RAG_EMBEDDING_BATCH_SIZE=2048
+RAG_LLM_MODEL=openrouter/particle-ai/particle-1:free
+```
+
+Everything else has a default in `src/config.py` and `src/rag/config.py`; see
+[`docs/rag.md`](docs/rag.md) for the full list. `RAG_EMBEDDING_BACKEND=local`
+switches to Qwen3 on your own machine, and the deterministic RAG fallback runs
+without any key.
 
 
 ## 16. Contributing and License
