@@ -32,7 +32,7 @@ With no index on disk the app offers two honest paths:
 | View | Purpose |
 |---|---|
 | Profile | Free-text description, sector, stage, location, budget. Validated before any retrieval: the description drives the query and the location filters territorial calls. |
-| Checkpoint | Read-only evidence view (quote + official link per criterion) plus an editable table. **`ID`, `Oportunidad` and `Criterio` are context and are ignored if edited** — the original text and its citation are the proof. |
+| Checkpoint | Read-only evidence view (quote + official link per criterion) plus an editable table. **`ID` and `Convocatoria y criterio` are context and are ignored if edited** — the original text and its citation are the proof. |
 | Report | Shortlist with the reviewer's decisions inside, data-quality strip, and both downloads (Markdown + run JSON). |
 | Error | Shows the failed step and the saved partial state; *Reintentar* resumes from that step instead of starting over. |
 

@@ -34,22 +34,21 @@ from .state import HumanDecision, Opportunity, RunState
 
 COLUMNS: list[str] = [
     "ID",
-    "Oportunidad",
-    "Criterio",
+    "Convocatoria y criterio",
     "Veredicto",
     "Nota del revisor",
     "Incluir",
     "Racionalidad",
 ]
 
-# Only these columns are read back.  ``ID``, ``Oportunidad`` and ``Criterio``
-# are context: the UI ignores any edit to them so the original text (and its
+# Only these columns are read back.  ``ID`` and ``Convocatoria y criterio`` are
+# context: the UI ignores any edit to them so the original text (and its
 # citation) cannot be rewritten by accident.
-EDITABLE_COLUMNS = {"Veredicto", "Nota", "Incluir", "Racionalidad"}
-_COL_VERDICT = 3
-_COL_NOTE = 4
-_COL_INCLUDE = 5
-_COL_RATIONALE = 6
+EDITABLE_COLUMNS = {"Veredicto", "Nota del revisor", "Incluir", "Racionalidad"}
+_COL_VERDICT = 2
+_COL_NOTE = 3
+_COL_INCLUDE = 4
+_COL_RATIONALE = 5
 
 VERDICTS = ("met", "unclear", "not_met")
 
@@ -57,6 +56,14 @@ VERDICT_LABELS = {
     "met": "✅ Aparece cumplido",
     "unclear": "❓ Dudoso",
     "not_met": "❌ Aparece no cumplido",
+}
+
+# Short forms for the editable table: they fit in a cell and
+# ``parse_checkpoint`` already accepts them as aliases.
+VERDICT_CELLS = {
+    "met": "Cumple",
+    "unclear": "Dudoso",
+    "not_met": "No cumple",
 }
 
 # Only these spellings are accepted in the table.  Deliberately small: a typo
@@ -176,9 +183,8 @@ def checkpoint_rows(state: RunState) -> list[list[Any]]:
             rows.append(
                 [
                     criterion.id,
-                    opportunity.name,
-                    criterion.text,
-                    criterion.verdict,
+                    f"{opportunity.name} — {criterion.text}",
+                    VERDICT_CELLS.get(criterion.verdict, criterion.verdict),
                     criterion.human_note or "",
                     opportunity.included,
                     "",
@@ -228,7 +234,7 @@ def parse_checkpoint(
         if verdict is None:
             result.errors.append(
                 f"Fila {position} ({opportunity.name}): veredicto "
-                f"{values[_COL_VERDICT]!r} no válido. Usa met, unclear o not_met."
+                f"{values[_COL_VERDICT]!r} no válido. Usa Cumple, Dudoso o No cumple."
             )
             continue
 
@@ -358,9 +364,9 @@ def _badges(state: RunState) -> str:
         parts.append("🧪 **Datos sintéticos de demostración**")
     status_map = {
         "ok": "ok",
-        "stale": "índice desactualizado",
-        "error": "índice con error",
-        "fallback": "extracción determinista",
+        "stale": "desactualizado",
+        "error": "error",
+        "fallback": "determinista",
         "disabled": "desactivado",
         "unknown": "desconocido",
     }
@@ -389,11 +395,22 @@ def render_checkpoint_markdown(state: RunState) -> str:
         lines.extend(["> **Respuesta del agente (RAG)**", ">", *[
             f"> {line}" for line in answer.splitlines() if line.strip()
         ], ""])
-    if state.rag_error:
-        lines.extend([f"> ⚠️ Aviso de recuperación: {state.rag_error}", ""])
-    if state.index_warnings:
-        lines.extend(["> ⚠️ " + warning for warning in state.index_warnings])
-        lines.append("")
+    if state.data_mode == "mock":
+        lines.extend(
+            [
+                "> 🧪 **Demostración con datos sintéticos.** No hay índice de "
+                "convocatorias disponible, así que estas oportunidades son "
+                "inventadas para enseñar el flujo completo. Los veredictos, las "
+                "citas y los enlaces no son reales.",
+                "",
+            ]
+        )
+    else:
+        if state.rag_error:
+            lines.extend([f"> ⚠️ Aviso de recuperación: {state.rag_error}", ""])
+        if state.index_warnings:
+            lines.extend(["> ⚠️ " + warning for warning in state.index_warnings])
+            lines.append("")
 
     lines.extend(
         [
@@ -460,7 +477,7 @@ def render_checkpoint_markdown(state: RunState) -> str:
             group = [c for c in item.criteria if c.verdict == verdict]
             if not group:
                 continue
-            lines.extend([f"**{VERDICT_LABELS[verdict]} · {len(group)}**", ""])
+            lines.extend(["", f"**{VERDICT_LABELS[verdict]} · {len(group)}**", ""])
             for criterion in group:
                 lines.append(f"- {_escape(criterion.text)}")
                 if criterion.evidence:
@@ -522,11 +539,14 @@ def verdict_counts(state: RunState) -> dict[str, int]:
 def summary_line(state: RunState) -> str:
     """One-line status used in the checkpoint header."""
     counts = verdict_counts(state)
-    return (
+    text = (
         f"{len([i for i in state.items if i.included])} de {len(state.items)} "
         f"convocatorias incluidas · ✅ {counts['met']} · ❓ {counts['unclear']} · "
         f"❌ {counts['not_met']}"
     )
+    if state.data_mode == "mock":
+        text += " · 🧪 datos sintéticos"
+    return text
 
 
 def iter_criteria(items: Iterable[Opportunity]):

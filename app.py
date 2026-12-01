@@ -84,7 +84,16 @@ EXAMPLE_PROFILE = {
 CSS = """
 .ff-hero {margin-bottom: 0.2rem}
 .ff-small {font-size: 0.85rem; opacity: 0.8}
+/* The Soft theme paints block labels as pills; keep them quiet. */
+.block-label, label > span, label span {background: transparent !important}
+/* The Gradio footer is fixed: keep the last button reachable. */
+.gradio-container {padding-bottom: 4rem}
 """
+
+THEME = gr.themes.Soft(primary_hue="indigo").set(
+    block_title_background_fill="transparent",
+    block_title_text_color="*body_text_color",
+)
 
 HEADER_MD = """
 # 🔎 Funding Finder
@@ -120,11 +129,11 @@ CHECKPOINT_HELP_MD = """
 ### Tu revisión
 
 Edita **Veredicto**, **Nota del revisor**, **Incluir** y **Racionalidad** en la tabla.
-Las columnas `ID`, `Oportunidad` y `Criterio` son contexto: no se pueden cambiar
-(el texto original y su cita son la prueba). La lectura del agente y sus citas
-se quedan arriba, intactas.
+Las columnas `ID` y `Convocatoria y criterio` son contexto: no se pueden cambiar
+(el texto original y su cita son la prueba). La lectura del agente, con cada cita
+y su enlace, está en el desplegable de abajo.
 
-- `Veredicto`: `met`, `unclear` o `not_met`.
+- `Veredicto`: `Cumple`, `Dudoso` o `No cumple`.
 - `Nota del revisor`: tu comentario; no sustituye a la lectura del agente.
 - `Incluir`: deja la convocatoria en la lista corta final.
 - `Racionalidad`: **obligatoria si cambias algo**. Va al informe como registro
@@ -340,7 +349,10 @@ def on_confirm(state: RunState | None, table, progress=gr.Progress()):
     if not result.ok:
         # Keep the edits on screen: only the error message changes.
         return _checkpoint_payload(
-            state, error="\n".join(f"- {error}" for error in result.errors), keep_table=True
+            state,
+            error="**Revisa estos puntos antes de confirmar:**\n\n"
+            + "\n".join(f"- {error}" for error in result.errors),
+            keep_table=True,
         )
 
     if not any(
@@ -407,14 +419,14 @@ def metrics_markdown(state: RunState | None) -> str:
 
 # Layout ---------------------------------------------------------------------
 
-with gr.Blocks(title="Funding Finder", theme=gr.themes.Soft(), css=CSS) as demo:
+with gr.Blocks(title="Funding Finder", theme=THEME, css=CSS) as demo:
     state: gr.State = gr.State(None)
 
     gr.Markdown(HEADER_MD, elem_classes="ff-hero")
+    index_status = gr.Markdown("_Comprobando el índice…_", elem_classes="ff-small")
 
     with gr.Sidebar(label="Cómo funciona", open=False):
         gr.Markdown(SIDEBAR_MD)
-        index_status = gr.Markdown("_Comprobando el índice…_", elem_classes="ff-small")
 
     # 1. Profile ------------------------------------------------------------
     with gr.Column(visible=True) as view_form:
@@ -458,31 +470,25 @@ with gr.Blocks(title="Funding Finder", theme=gr.themes.Soft(), css=CSS) as demo:
     with gr.Column(visible=False) as view_checkpoint:
         checkpoint_summary = gr.Markdown("")
         checkpoint_error = gr.Markdown("")
-        with gr.Accordion("Lectura del agente: evidencias y fuentes", open=True):
-            checkpoint_md = gr.Markdown("")
         gr.Markdown(CHECKPOINT_HELP_MD)
         checkpoint_df = gr.Dataframe(
             headers=COLUMNS,
-            datatype=[
-                "str",
-                "str",
-                "str",
-                "str",
-                "str",
-                "bool",
-                "str",
-            ],
+            datatype=["str", "str", "str", "str", "bool", "str"],
             type="array",
             interactive=True,
             wrap=True,
-            label="Tu revisión",
-            column_widths=["90px", "220px", "45%", "110px", "22%", "80px", "22%"],
+            label="Revisa cada criterio",
+            column_widths=["125px", "34%", "115px", "18%", "115px", "17%"],
         )
         with gr.Row():
             confirm_btn = gr.Button(
                 "Confirmar y generar el informe", variant="primary", scale=3
             )
             cancel_btn = gr.Button("Empezar de nuevo", scale=1)
+        with gr.Accordion(
+            "Lectura del agente: evidencias y fuentes (solo lectura)", open=False
+        ):
+            checkpoint_md = gr.Markdown("")
 
     # 3. Report -------------------------------------------------------------
     with gr.Column(visible=False) as view_report:

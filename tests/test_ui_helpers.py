@@ -70,9 +70,10 @@ def test_checkpoint_rows_are_read_only_context():
     assert len(rows) == 2
     assert len(rows[0]) == len(ui_helpers.COLUMNS)
     assert rows[0][0] == "op-1-c1"
-    # The criterion text is rendered but not part of EDITABLE_COLUMNS.
-    assert rows[0][2] == "La empresa debe tener sede en España."
-    assert "Criterio" not in ui_helpers.EDITABLE_COLUMNS
+    # The call name and the criterion text are context, not editable fields.
+    assert "Ayuda de prueba" in rows[0][1]
+    assert "La empresa debe tener sede en España." in rows[0][1]
+    assert "Convocatoria y criterio" not in ui_helpers.EDITABLE_COLUMNS
 
 
 # Checkpoint parsing ---------------------------------------------------------
@@ -90,7 +91,7 @@ def test_parse_confirm_without_changes_keeps_state():
 def test_parse_verdict_change_requires_rationale():
     state = _state()
     rows = ui_helpers.checkpoint_rows(state)
-    rows[0][3] = "met"
+    rows[0][2] = "Cumple"
     result = ui_helpers.parse_checkpoint(state, rows)
     assert not result.ok
     assert "racionalidad" in result.errors[0].lower()
@@ -101,8 +102,8 @@ def test_parse_verdict_change_requires_rationale():
 def test_parse_verdict_change_with_rationale():
     state = _state()
     rows = ui_helpers.checkpoint_rows(state)
-    rows[0][3] = "✅ Aparece cumplido"
-    rows[0][6] = "La sede está en Valencia."
+    rows[0][2] = "✅ Aparece cumplido"
+    rows[0][5] = "La sede está en Valencia."
     result = ui_helpers.parse_checkpoint(state, rows)
     assert result.ok, result.errors
     assert result.verdicts == {"op-1-c1": "met"}
@@ -115,7 +116,7 @@ def test_parse_verdict_change_with_rationale():
 def test_parse_rejects_unknown_verdict():
     state = _state()
     rows = ui_helpers.checkpoint_rows(state)
-    rows[0][3] = "quizá"
+    rows[0][2] = "quizá"
     result = ui_helpers.parse_checkpoint(state, rows)
     assert not result.ok
     assert "no válido" in result.errors[0]
@@ -133,9 +134,9 @@ def test_parse_rejects_duplicate_rows():
 def test_parse_exclusion_changes_included_flag():
     state = _state()
     rows = ui_helpers.checkpoint_rows(state)
-    rows[0][5] = False
-    rows[1][5] = False
-    rows[0][6] = "No encaja en el sector."
+    rows[0][4] = False
+    rows[1][4] = False
+    rows[0][5] = "No encaja en el sector."
     result = ui_helpers.parse_checkpoint(state, rows)
     assert result.ok, result.errors
     assert result.included == {"op-1": False}
@@ -146,9 +147,9 @@ def test_human_note_does_not_overwrite_the_agent_reading():
     state = _state()
     state.items[0].criteria[0].note = "Lectura del agente."
     rows = ui_helpers.checkpoint_rows(state)
-    assert rows[0][4] == ""  # the reviewer note starts empty
-    rows[0][4] = "Revisado con las bases oficiales."
-    rows[0][6] = "Comprobado en el BOE."
+    assert rows[0][3] == ""  # the reviewer note starts empty
+    rows[0][3] = "Revisado con las bases oficiales."
+    rows[0][5] = "Comprobado en el BOE."
     result = ui_helpers.parse_checkpoint(state, rows)
     assert result.ok, result.errors
     applied = ui_helpers.apply_checkpoint(state, result)
@@ -164,8 +165,8 @@ def test_human_note_does_not_overwrite_the_agent_reading():
 def test_apply_checkpoint_advances_the_pipeline(monkeypatch):
     state = _state()
     rows = ui_helpers.checkpoint_rows(state)
-    rows[0][3] = "met"
-    rows[0][6] = "Sede en Valencia."
+    rows[0][2] = "Cumple"
+    rows[0][5] = "Sede en Valencia."
     result = ui_helpers.parse_checkpoint(state, rows)
     applied = ui_helpers.apply_checkpoint(state, result)
     assert applied.status == "done"
@@ -180,7 +181,7 @@ def test_apply_checkpoint_advances_the_pipeline(monkeypatch):
 def test_apply_refuses_invalid_result():
     state = _state()
     rows = ui_helpers.checkpoint_rows(state)
-    rows[0][3] = "met"  # no rationale
+    rows[0][2] = "Cumple"  # no rationale
     result = ui_helpers.parse_checkpoint(state, rows)
     with pytest.raises(ValueError):
         ui_helpers.apply_checkpoint(state, result)
