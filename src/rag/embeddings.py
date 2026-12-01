@@ -31,6 +31,10 @@ class EmbeddingError(RuntimeError):
     """Raised when the embedding model cannot be loaded or used."""
 
 
+class EmbeddingRejectedError(EmbeddingError):
+    """The provider refused the input itself (HTTP 422), e.g. content screening."""
+
+
 class Embedder:
     """Lazy wrapper around a ``SentenceTransformer`` model."""
 
@@ -160,6 +164,7 @@ class RemoteEmbedder:
         self.timeout = timeout
         self.max_retries = max(1, max_retries)
         self.dimension = 0
+        self.rejected: list[str] = []  # texts the provider refused (HTTP 422)
         tokenizer = RegexTokenizer()
         self._encode, self._decode = tokenizer.encode, tokenizer.decode
 
@@ -203,16 +208,50 @@ class RemoteEmbedder:
 
         if not texts:
             return np.zeros((0, self.dimension), dtype="float32")
-        vectors: list[list[float]] = []
+        vectors: list[list[float] | None] = []
         for start in range(0, len(texts), batch_size):
-            vectors.extend(
-                self._request(texts[start : start + batch_size], input_type)
+            batch = texts[start : start + batch_size]
+            if input_type == "document":
+                vectors.extend(self._request_isolating(batch, input_type))
+            else:
+                # Queries must never be silently skipped.
+                vectors.extend(self._request(batch, input_type))
+
+        dim = next((len(v) for v in vectors if v is not None), self.dimension)
+        if dim == 0:
+            raise EmbeddingError(
+                f"{self.model_name} rejected every input in this call."
             )
+        # Rejected chunks become zero vectors so rows stay aligned with the
+        # chunk metadata; they score 0 and are never retrieved.
+        vectors = [v if v is not None else [0.0] * dim for v in vectors]
+
         array = np.asarray(vectors, dtype="float32")
         norms = np.linalg.norm(array, axis=1, keepdims=True)
         array /= np.maximum(norms, 1e-12)
         self.dimension = int(array.shape[1])
         return array
+
+    def _request_isolating(self, texts: list[str], input_type: str):
+        """Like ``_request``, but on a 422 bisect the batch to find bad inputs.
+
+        Returns one entry per input; rejected inputs come back as ``None``.
+        """
+        try:
+            return self._request(texts, input_type)
+        except EmbeddingRejectedError as exc:
+            if len(texts) == 1:
+                log.warning(
+                    "Skipping chunk rejected by the provider (%s): %r",
+                    exc,
+                    texts[0][:200],
+                )
+                self.rejected.append(texts[0])
+                return [None]
+            mid = len(texts) // 2
+            return self._request_isolating(
+                texts[:mid], input_type
+            ) + self._request_isolating(texts[mid:], input_type)
 
     def _request(self, texts: list[str], input_type: str) -> list[list[float]]:
         headers = {
@@ -245,7 +284,12 @@ class RemoteEmbedder:
                     return [item["embedding"] for item in ordered]
                 error = _response_error(response)
                 if response.status_code not in _RETRY_STATUS:
-                    raise EmbeddingError(
+                    exc_type = (
+                        EmbeddingRejectedError
+                        if response.status_code == 422
+                        else EmbeddingError
+                    )
+                    raise exc_type(
                         f"Embedding request failed for {self.model_name}: {error}"
                     )
             if attempt < self.max_retries:
