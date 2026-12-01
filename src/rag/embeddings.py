@@ -71,7 +71,7 @@ class Embedder:
         # sentence-transformers 5.7 renamed this method; support both.
         get_dimension = getattr(
             self._model, "get_embedding_dimension", None
-        ) or self._model.get_sentence_embedding_dimension
+        ) or self._model.get_embedding_dimension
         self.dimension: int = int(get_dimension())
 
     # Encoding ---------------------------------------------------------------
