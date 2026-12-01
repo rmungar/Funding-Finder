@@ -16,7 +16,7 @@ from datetime import date
 from typing import Any, Sequence
 
 from . import config
-from .embeddings import Embedder
+from .embeddings import Embedder, RemoteEmbedder
 from .schema import SearchHit
 from .store import VectorStore
 
@@ -111,7 +111,7 @@ class HybridRetriever:
     def __init__(
         self,
         store: VectorStore,
-        embedder: Embedder,
+        embedder: Embedder | RemoteEmbedder,
         *,
         use_rrf: bool | None = None,
         rrf_k: int | None = None,

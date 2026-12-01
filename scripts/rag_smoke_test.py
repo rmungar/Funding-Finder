@@ -11,8 +11,9 @@ The script first runs model-free checks (normalization, chunking, filters) and
 then, unless ``--unit-only`` is passed, builds a small index from the Hugging
 Face parquet, runs a hybrid search, an extractive answer and the agent bridge.
 
-The first run downloads the Qwen3 embedding model (~1.2 GB); later runs reuse
-the Hugging Face cache.
+The first run with `RAG_EMBEDDING_BACKEND=openrouter` (the default) only needs
+`OPENROUTER_API_KEY`; with the `local` backend it downloads the Qwen3 embedding
+model (~1.2 GB) and later runs reuse the Hugging Face cache.
 """
 
 from __future__ import annotations

@@ -120,7 +120,11 @@ def _print_hits(hits: Sequence[Any]) -> None:
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     logging.basicConfig(
-        level=logging.INFO if args.verbose else logging.WARNING,
+        level=(
+            logging.INFO
+            if args.verbose or args.command == "ingest"
+            else logging.WARNING
+        ),
         format="%(levelname)s %(name)s: %(message)s",
     )
     if getattr(args, "index_dir", None):

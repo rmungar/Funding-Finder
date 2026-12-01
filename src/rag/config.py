@@ -27,6 +27,8 @@ except ImportError:  # pragma: no cover
 DEFAULT_DATASET_ID = "Funding-finder/Funding_Finder_Dataset"
 DEFAULT_PARQUET_FILE = "all_funding_oportunities.parquet"  # name used by the CI export
 DEFAULT_EMBEDDING_MODEL = "Qwen/Qwen3-Embedding-0.6B"
+DEFAULT_REMOTE_EMBEDDING_MODEL = "nvidia/nemotron-3.5-embed-1b:free"
+DEFAULT_EMBEDDING_API_BASE = "https://openrouter.ai/api/v1"
 DEFAULT_COLLECTION = "funding_opportunities"
 
 
@@ -107,8 +109,26 @@ def index_max_age_days() -> int:
 # Embeddings ----------------------------------------------------------------
 
 
+def embedding_backend() -> str:
+    """``openrouter`` (remote, works without a GPU) or ``local``."""
+    return _str("RAG_EMBEDDING_BACKEND", "openrouter").strip().lower()
+
+
 def embedding_model() -> str:
-    return _str("RAG_EMBEDDING_MODEL", DEFAULT_EMBEDDING_MODEL)
+    default = (
+        DEFAULT_REMOTE_EMBEDDING_MODEL
+        if embedding_backend() == "openrouter"
+        else DEFAULT_EMBEDDING_MODEL
+    )
+    return _str("RAG_EMBEDDING_MODEL", default)
+
+
+def embedding_api_base() -> str:
+    return _str("RAG_EMBEDDING_API_BASE", DEFAULT_EMBEDDING_API_BASE)
+
+
+def embedding_api_key() -> str:
+    return _str("RAG_EMBEDDING_API_KEY", "") or llm_api_key()
 
 
 def embedding_device() -> str:
@@ -117,7 +137,10 @@ def embedding_device() -> str:
 
 
 def embedding_batch_size() -> int:
-    return _int("RAG_EMBEDDING_BATCH_SIZE", 16)
+    # Free OpenRouter models allow ~50 requests/day: 1024 chunks per request
+    # keeps the full corpus (~31k chunks) inside a single day.
+    default = 1024 if embedding_backend() == "openrouter" else 16
+    return max(1, _int("RAG_EMBEDDING_BATCH_SIZE", default))
 
 
 def query_instruction() -> str:
@@ -179,7 +202,9 @@ def llm_api_base() -> str:
 
 
 def llm_api_key() -> str:
-    return _str("RAG_LLM_API_KEY", "")
+    # LiteLLM reads OPENROUTER_API_KEY on its own, but passing it explicitly
+    # keeps the agent wrapper and `provider_hint()` consistent with the RAG CLI.
+    return _str("RAG_LLM_API_KEY", "") or _str("OPENROUTER_API_KEY", "")
 
 
 def llm_temperature() -> float:

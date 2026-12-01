@@ -21,12 +21,15 @@ from pathlib import Path
 
 from . import config, dataset
 from .chunking import RegexTokenizer, chunk_opportunity
-from .embeddings import Embedder
+from .embeddings import RemoteEmbedder, build_embedder
 from .schema import TextChunk
 from .store import VectorStore
 
 log = logging.getLogger("rag.ingest")
 
+# Local embeddings are encoded internally in `batch_size` batches; buffering a
+# few of them keeps the Chroma writes efficient.  Remote calls are billed per
+# request, so there it flushes one API batch at a time.
 _FLUSH_CHUNKS = 256
 
 
@@ -92,11 +95,11 @@ def ingest(
     if dry_run:
         tokenizer = RegexTokenizer()
         encode, decode = tokenizer.encode, tokenizer.decode
-        embedder: Embedder | None = None
+        embedder = None
         store: VectorStore | None = None
     else:
         store = VectorStore(index_dir, stats.collection)
-        embedder = Embedder(embedding_model, batch_size=batch_size)
+        embedder = build_embedder(embedding_model, batch_size=batch_size)
         stats.embedding_model = embedder.model_name
         stats.dimension = embedder.dimension
         # Reset only after the model loaded: a failed load must not wipe the
@@ -105,17 +108,26 @@ def ingest(
             store.reset()
         encode, decode = embedder.encode_ids, embedder.decode_ids
 
+    # The remote embedder learns the dimension from the first API response.
+    flush_size = (
+        batch_size if isinstance(embedder, RemoteEmbedder) else _FLUSH_CHUNKS
+    )
     pending: list[TextChunk] = []
 
-    def flush() -> None:
+    def flush(limit: int | None = None) -> None:
         nonlocal pending
         if not pending or store is None or embedder is None:
             return
-        vectors = embedder.encode_documents(
-            [chunk.text for chunk in pending], show_progress_bar=False
-        )
-        stats.indexed += store.upsert(pending, vectors)
-        pending = []
+        batch = pending if limit is None else pending[:limit]
+        vectors = embedder.encode_documents([chunk.text for chunk in batch])
+        stats.indexed += store.upsert(batch, vectors)
+        stats.dimension = embedder.dimension
+        stats.embedding_model = embedder.model_name
+        if limit is None:
+            pending = []
+        else:
+            del pending[:limit]
+        log.info("Indexed %s chunks from %s records", stats.indexed, stats.records)
 
     try:
         for record in dataset.iter_opportunities(path, limit=limit):
@@ -147,21 +159,8 @@ def ingest(
                 continue
 
             pending.extend(chunks)
-            while len(pending) >= _FLUSH_CHUNKS:
-                batch, pending = pending[:_FLUSH_CHUNKS], pending[_FLUSH_CHUNKS:]
-                if store is not None and embedder is not None:
-                    vectors = embedder.encode_documents(
-                        [chunk.text for chunk in batch], show_progress_bar=False
-                    )
-                    stats.indexed += store.upsert(batch, vectors)
-
-            if stats.records % 500 == 0:
-                log.info(
-                    "Processed %s records (%s chunks, %s indexed)",
-                    stats.records,
-                    stats.chunks,
-                    stats.indexed,
-                )
+            while len(pending) >= flush_size:
+                flush(flush_size)
 
         flush()
     finally:

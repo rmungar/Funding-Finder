@@ -1,8 +1,9 @@
 """Retrieval-Augmented Generation layer for Funding Finder.
 
-The package mirrors the pipeline from ``Tutorial RAG.ipynb`` (Qwen3 embeddings,
-256-token chunks, Chroma with cosine distance, BM25 + vector hybrid search and
-a grounded Spanish answer) but adapts it to the project conventions:
+The package mirrors the pipeline from ``Tutorial RAG.ipynb`` (Qwen3 embeddings
+or free OpenRouter embeddings, 256-token chunks, Chroma with cosine distance,
+BM25 + vector hybrid search and a grounded Spanish answer) but adapts it to the
+project conventions:
 
 * configuration is read from ``.env`` through :mod:`src.rag.config`;
 * the corpus is the parquet published in the Hugging Face dataset

@@ -95,13 +95,19 @@ def generate(
 
     try:
         response = litellm.completion(**kwargs)
-    except Exception as exc:  # noqa: BLE001 - surface provider errors clearly
-        raise GenerationError(f"LLM call failed ({model}): {exc}") from exc
+    except Exception as exc:  # noqa: BLE001 - free models rate-limit often
+        # Free OpenRouter models answer 429/empty fairly often; a grounded
+        # extractive answer beats failing the whole question.
+        log.warning("LLM call failed (%s): %s; using the extractive answer", model, exc)
+        return _extractive_answer(hits), None, {}
 
     try:
-        answer = response.choices[0].message.content or ""
+        answer = (response.choices[0].message.content or "").strip()
     except (AttributeError, IndexError) as exc:
         raise GenerationError(f"Unexpected LLM response: {response!r}") from exc
+    if not answer:
+        log.warning("LLM %s returned an empty answer; using the extractive answer", model)
+        return _extractive_answer(hits), None, {}
 
     usage: dict[str, Any] = {}
     raw_usage = getattr(response, "usage", None)
@@ -110,7 +116,7 @@ def generate(
             usage = raw_usage.model_dump()
         elif isinstance(raw_usage, dict):
             usage = dict(raw_usage)
-    return answer.strip(), model, usage
+    return answer, model, usage
 
 
 def _extractive_answer(hits: Sequence[SearchHit]) -> str:

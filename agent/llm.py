@@ -11,7 +11,7 @@ entry point:
 
 The wrapper is intentionally thin: callers own the prompt and the response
 model.  No provider, API key or model name is hard-coded; everything comes from
-``RAG_LLM_*`` (see ``.env.example``).
+``RAG_LLM_*`` (see ``.env``).
 
 When no model is configured the caller must use its deterministic fallback.
 ``call_model_json`` raises :class:`LLMNotConfiguredError` in that case.
