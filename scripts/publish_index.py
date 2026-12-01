@@ -29,7 +29,11 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from src.rag import config  # noqa: E402
-from src.rag.index_loader import DEFAULT_INDEX_REPO, index_present  # noqa: E402
+from src.rag.index_loader import (  # noqa: E402
+    DEFAULT_INDEX_REPO,
+    backend_for_model,
+    index_present,
+)
 
 
 def _size(path: Path) -> str:
@@ -89,6 +93,14 @@ def main() -> int:
             f"{manifest.get('embedding_model', '?')} · "
             f"{manifest.get('created_at', '?')}"
         )
+        backend = backend_for_model(manifest.get("embedding_model"))
+        if backend == "openrouter":
+            print(
+                "AVISO: este índice se construyó con embeddings remotos "
+                "(OpenRouter). El Space sin claves usa el backend local por "
+                "defecto, así que define RAG_EMBEDDING_BACKEND=openrouter y "
+                "OPENROUTER_API_KEY, o reconstruye con RAG_EMBEDDING_BACKEND=local.",
+            )
     else:
         print("AVISO: falta manifest.json; el Space no podrá mostrar la salud del índice.")
 

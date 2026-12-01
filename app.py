@@ -31,6 +31,11 @@ if str(ROOT) not in sys.path:  # pragma: no cover - import path setup
 
 # The UI exists to query the real index; the CLI keeps the conservative default.
 os.environ.setdefault("RAG_AGENT_ENABLED", "1")
+# The Space must answer without API keys, so it defaults to the local Qwen
+# embedder.  If the index was built with OpenRouter embeddings, set
+# RAG_EMBEDDING_BACKEND=openrouter and OPENROUTER_API_KEY explicitly (free tier:
+# 50 requests/day, shared with the chat models).
+os.environ.setdefault("RAG_EMBEDDING_BACKEND", "local")
 
 import gradio as gr  # noqa: E402
 
@@ -49,6 +54,7 @@ from agent.ui_helpers import (  # noqa: E402
     verdict_counts,
 )
 from src.rag import index_loader  # noqa: E402
+from src.rag import config as rag_config  # noqa: E402
 
 SECTORS = [
     "IA / datos",
@@ -143,7 +149,16 @@ def index_markdown(info: dict | None = None) -> str:
     chunks_text = f"{int(chunks):,} fragmentos".replace(",", ".") if chunks else "índice local"
     model = info.get("model") or "modelo desconocido"
     created = info.get("created_at") or "fecha desconocida"
-    return f"**Índice:** {chunks_text} · `{model}` · indexado {created}"
+    text = f"**Índice:** {chunks_text} · `{model}` · indexado {created}"
+    index_backend = info.get("backend")
+    active_backend = rag_config.embedding_backend()
+    if index_backend and index_backend != active_backend:
+        text += (
+            f"\n\n> ⚠️ El índice se construyó con el backend `{index_backend}` "
+            f"pero la app usa `{active_backend}`. Define "
+            f"`RAG_EMBEDDING_BACKEND={index_backend}` o reconstruye el índice."
+        )
+    return text
 
 
 def warm_start(progress=gr.Progress()) -> str:

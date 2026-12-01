@@ -64,6 +64,19 @@ def index_repo() -> str:
     return os.getenv("RAG_INDEX_REPO", DEFAULT_INDEX_REPO).strip()
 
 
+def backend_for_model(model: str | None) -> str | None:
+    """Which embedder built an index, guessed from its model id.
+
+    ``None`` means "unknown" (old manifests without ``embedding_model``).
+    """
+    name = (model or "").strip().lower()
+    if not name:
+        return None
+    if name.startswith("qwen/") or "qwen" in name:
+        return "local"
+    return "openrouter"
+
+
 def download_allowed() -> bool:
     raw = os.getenv("RAG_INDEX_ALLOW_DOWNLOAD", "1").strip().lower()
     return raw not in {"0", "false", "no", "off"}
@@ -73,12 +86,14 @@ def describe(path: str | Path | None = None) -> dict[str, Any]:
     """Cheap, offline description of the index (never downloads)."""
     target = index_dir(path)
     manifest = _manifest(target)
+    model = manifest.get("embedding_model") or manifest.get("model")
     return {
         "index_dir": str(target),
         "present": index_present(target),
         "chunks": manifest.get("total_chunks") or manifest.get("chunks"),
         "records": manifest.get("row_count") or manifest.get("records"),
-        "model": manifest.get("embedding_model") or manifest.get("model"),
+        "model": model,
+        "backend": backend_for_model(model),
         "created_at": manifest.get("created_at"),
         "repo": index_repo(),
         "download_allowed": download_allowed(),

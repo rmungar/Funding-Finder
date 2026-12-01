@@ -318,6 +318,7 @@ def get_service(
         id(RagService),
         str(Path(index_dir) if index_dir is not None else config.index_dir()),
         collection or config.collection_name(),
+        config.embedding_backend(),
         embedding_model or config.embedding_model(),
         llm_model if llm_model is not None else config.llm_model(),
     )

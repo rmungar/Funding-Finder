@@ -70,9 +70,13 @@ cold start pays it again; a persistent volume is not required for the demo.
 ### Publishing the index (one time)
 
 ```bash
-python -m src.rag.cli ingest --rebuild      # ~43k chunks, needs the corpus
+python -m src.rag.cli ingest --rebuild      # needs the corpus
 python scripts/publish_index.py --repo Funding-finder/Funding_Finder_Index
 ```
+
+Before a keyless Space deploy, build it with the local backend
+(`RAG_EMBEDDING_BACKEND=local`, ~43k chunks on a GPU) so the Space does not need
+an OpenRouter key or burn the 50 requests/day quota.
 
 `--dry-run` prints the files, size and manifest without uploading. The upload
 is incremental, so re-publishing after a re-ingest only pushes changed files.
@@ -102,8 +106,26 @@ Then, in the Space settings → *Variables*:
 |---|---|---|
 | `RAG_INDEX_REPO` | `Funding-finder/Funding_Finder_Index` | Where the prebuilt index lives. |
 | `RAG_AGENT_ENABLED` | `1` | `app.py` also sets it; keep it explicit. |
+| `RAG_EMBEDDING_BACKEND` | `local` | **Must match how the index was built.** Local Qwen needs no key. |
 | `RAG_LLM_MODEL` | *(empty)* | Deterministic answers, no API key, no quota to exhaust. |
 | `RAG_INDEX_ALLOW_DOWNLOAD` | `1` | Allow the first-use download. |
+
+### Which embedder built the index?
+
+An index is only searchable with the same embedding model that built it. The
+repository now supports two backends:
+
+| `RAG_EMBEDDING_BACKEND` | Model | Cost | Needs a key |
+|---|---|---|---|
+| `local` | `Qwen/Qwen3-Embedding-0.6B` (1024 dims) | CPU/GPU, ~1.2 GB download | No |
+| `openrouter` | `nvidia/nemotron-3.5-embed-1b:free` (2048 dims) | Free tier, 50 req/day shared with chat | Yes |
+
+`app.py` defaults to `local` **before** reading the config, so the Space works
+without keys with a Qwen-built index (the one published before the OpenRouter
+change). `manifest.json` records the model; the sidebar shows a warning when it
+does not match the active backend. If the index was built with OpenRouter
+embeddings, set `RAG_EMBEDDING_BACKEND=openrouter` and `OPENROUTER_API_KEY` as a
+Space secret, or rebuild with `RAG_EMBEDDING_BACKEND=local`.
 
 `HF_TOKEN` is only needed as a **secret** when the index dataset is private.
 
@@ -123,7 +145,7 @@ The Space pins `sdk_version: 5.50.0` and `python_version: "3.12"`.
 ## Tests
 
 ```bash
-pytest -q                          # 34 tests, no model and no network
+pytest -q                          # 49 tests, no model and no network
 python scripts/rag_eval.py --unit-only
 python scripts/rag_smoke_test.py --unit-only
 ```

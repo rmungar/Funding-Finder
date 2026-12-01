@@ -190,9 +190,10 @@ python app.py                 # http://127.0.0.1:7860
 ```
 
 It provides the profile form, the evidence-first checkpoint with an editable
-table (verdict, note, inclusion and a **mandatory rationale** for every change)
-and the downloadable report. It runs without API keys: model-free deterministic
-answers by default, `RAG_LLM_MODEL` is optional.
+table (verdict, reviewer note, inclusion and a **mandatory rationale** for every
+change) and the downloadable report. It runs without API keys: the UI pins
+`RAG_EMBEDDING_BACKEND=local` (Qwen index, no quota) and leaves `RAG_LLM_MODEL`
+empty, so answers and extraction are deterministic.
 
 ### Headless check
 
