@@ -231,15 +231,16 @@ def retrieve_step(state: RunState) -> RunState:
         state.rag_status = "disabled"
         return state
 
-    from src.rag.service import RagService
+    from src.rag.service import get_service
 
     from .rag_bridge import answer_for_profile, build_opportunities
 
     try:
         limit = rag_config.agent_result_limit()
-        # One service for both calls: the embedding model and the BM25 index
-        # are loaded once per run instead of once per helper.
-        service = RagService()
+        # One service for both calls, cached per process: loading the embedding
+        # model and building the BM25 corpus once per run is unacceptable in a
+        # web UI (seconds and hundreds of MB per click).
+        service = get_service()
         stats = service.stats()
         warnings = list(stats.get("warnings") or [])
         state.index_warnings = warnings
@@ -583,6 +584,8 @@ def _render_markdown(state: RunState) -> str:
                 lines.append(f"  - Evidence: {criterion['evidence']}")
             if criterion.get("note"):
                 lines.append(f"  - Reading: {criterion['note']}")
+            if criterion.get("human_note"):
+                lines.append(f"  - Reviewer note: {criterion['human_note']}")
         lines.extend(["", "**Required documents**", ""])
         for document in item.get("required_documents", []):
             lines.append(f"- [ ] {document}")

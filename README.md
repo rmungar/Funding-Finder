@@ -177,8 +177,22 @@ cp .env.example .env      # optional until the model wrapper is connected
 
 This iteration ships the headless pipeline: the run pauses at the human
 checkpoint, human decisions are submitted programmatically, and the final
-report is exported as Markdown and JSON. The Streamlit UI is not part of this
-iteration; `python scripts/smoke_test.py` exercises the same flow end to end.
+report is exported as Markdown and JSON. `python scripts/smoke_test.py`
+exercises the same flow end to end.
+
+### Web UI (Gradio)
+
+`app.py` is a Gradio interface around the same pipeline, ready to deploy as a
+Hugging Face Space (see [`docs/ui.md`](docs/ui.md)):
+
+```bash
+python app.py                 # http://127.0.0.1:7860
+```
+
+It provides the profile form, the evidence-first checkpoint with an editable
+table (verdict, note, inclusion and a **mandatory rationale** for every change)
+and the downloadable report. It runs without API keys: model-free deterministic
+answers by default, `RAG_LLM_MODEL` is optional.
 
 ### Headless check
 

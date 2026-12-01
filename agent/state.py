@@ -65,6 +65,9 @@ class Criterion(BaseModel):
     evidence: str | None = None
     source_url: str | None = None
     note: str | None = None
+    # The reviewer's own note.  Kept apart from ``note`` (the agent's reading)
+    # so the report can show both without attributing human words to the model.
+    human_note: str | None = None
     category: str | None = None
 
 

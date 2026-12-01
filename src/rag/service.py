@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -278,6 +279,63 @@ class RagService:
             return self.store.count() > 0
         except Exception:  # noqa: BLE001
             return False
+
+
+# Shared instances -----------------------------------------------------------
+
+_SHARED: dict[tuple[Any, ...], RagService] = {}
+
+
+def service_cache_enabled() -> bool:
+    """Allow disabling the cache (tests or re-ingest without a restart)."""
+    raw = os.getenv("RAG_SERVICE_CACHE", "1").strip().lower()
+    return raw not in {"0", "false", "no", "off"}
+
+
+def get_service(
+    *,
+    index_dir: str | Path | None = None,
+    collection: str | None = None,
+    embedding_model: str | None = None,
+    llm_model: str | None = None,
+) -> RagService:
+    """Return a process-wide :class:`RagService`.
+
+    Loading the embedding model and building the BM25 corpus costs seconds and
+    hundreds of megabytes, so a web UI must not do it once per request.  The
+    cache key includes ``id(RagService)``: when a test monkeypatches the class,
+    the fake never reuses a real (or previous) instance.
+    """
+    if not service_cache_enabled():
+        return RagService(
+            index_dir=index_dir,
+            collection=collection,
+            embedding_model=embedding_model,
+            llm_model=llm_model,
+        )
+    key = (
+        id(RagService),
+        str(Path(index_dir) if index_dir is not None else config.index_dir()),
+        collection or config.collection_name(),
+        embedding_model or config.embedding_model(),
+        llm_model if llm_model is not None else config.llm_model(),
+    )
+    service = _SHARED.get(key)
+    if service is None:
+        service = RagService(
+            index_dir=index_dir,
+            collection=collection,
+            embedding_model=embedding_model,
+            llm_model=llm_model,
+        )
+        _SHARED[key] = service
+        log.info("Created shared RagService for %s", key[1])
+    return service
+
+
+def clear_service_cache() -> None:
+    """Drop the shared services (after a re-ingest or a config change)."""
+    _SHARED.clear()
 
 
 def _unique_by_opportunity(hits: list[SearchHit]) -> list[SearchHit]:
