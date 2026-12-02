@@ -41,7 +41,6 @@ def _manifest(index_dir: Path, *, days_old: int, chunks: int = 2) -> None:
         json.dumps(payload), encoding="utf-8"
     )
 
-
 def test_stats_reports_stale_index(tmp_path):
     _manifest(tmp_path, days_old=90, chunks=2)
     service = RagService(index_dir=tmp_path)
@@ -105,3 +104,37 @@ def test_search_and_ask_contract(tmp_path, sample_hits):
     assert len({c.opportunity_id for c in answer.citations}) == len(
         answer.citations
     )
+
+
+def test_ask_exposes_inferred_filters_on_metadata_v2(tmp_path, sample_hits):
+    _manifest(tmp_path, days_old=1, chunks=2)
+    manifest_path = tmp_path / "manifest.json"
+    payload = json.loads(manifest_path.read_text(encoding="utf-8"))
+    payload["metadata_version"] = 2
+    manifest_path.write_text(json.dumps(payload), encoding="utf-8")
+
+    service = RagService(index_dir=tmp_path)
+    service._retriever = _Retriever(sample_hits)
+    service.llm_model = ""
+
+    answer = service.ask("ayudas de IA en Valencia", k=2)
+
+    assert answer.filters["labels"]
+    assert any("ubicación" in label for label in answer.filters["labels"])
+    assert answer.filters["where"] is not None
+
+
+def test_legacy_index_disables_automatic_filters(tmp_path, sample_hits):
+    _manifest(tmp_path, days_old=1, chunks=2)  # no metadata_version
+    service = RagService(index_dir=tmp_path)
+    service._retriever = _Retriever(sample_hits)
+    service.llm_model = ""
+
+    assert service.metadata_ready() is False
+    hits = service.search("ayudas de IA en Valencia", k=2)
+
+    # The fake retriever ignores filters; the point is that the service does
+    # not build a plan that would match zero rows on the legacy index.
+    assert hits
+    answer = service.ask("ayudas de IA en Valencia", k=2)
+    assert answer.filters["where"] is None

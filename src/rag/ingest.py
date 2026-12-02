@@ -22,6 +22,7 @@ from pathlib import Path
 from . import config, dataset
 from .chunking import RegexTokenizer, chunk_opportunity
 from .embeddings import RemoteEmbedder, build_embedder
+from .metadata import METADATA_VERSION
 from .schema import TextChunk
 from .store import VectorStore
 
@@ -51,6 +52,7 @@ class IngestStats:
     dry_run: bool = False
     max_tokens: int = 0
     overlap: int = 0
+    metadata_version: int = METADATA_VERSION
     samples: list[dict[str, str]] = field(default_factory=list)
 
 

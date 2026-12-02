@@ -90,7 +90,18 @@ def unit_checks() -> None:
     assert not matches(metadata, {"source": "eu"})
     assert matches(metadata, {"$and": [{"source": "bdns"}, {"is_active": True}]})
     assert matches(metadata, {"$or": [{"source": "eu"}, {"source": "bdns"}]})
-    print("[ok] unit checks (chunking, freshness, metadata filters)")
+
+    # Derived metadata: list slots, location tags and numeric ranges.
+    assert metadata.get("sector_1") == "tecnologia"
+    assert metadata.get("beneficiary_1") == "pyme"
+    assert "valencia" in str(metadata.get("location_tags") or "")
+
+    from src.rag.filters import extract_filters
+
+    plan = extract_filters("ayudas de IA en Valencia")
+    assert plan.contains_any.get("sectors"), "IA must map to sector terms"
+    assert "valencia" in str(plan.location_where), "Valencia must be exact"
+    print("[ok] unit checks (chunking, freshness, metadata filters, query filters)")
 
 
 def main() -> int:

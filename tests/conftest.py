@@ -47,8 +47,19 @@ class FakeRagService:
         where: dict[str, Any] | None = None,
         active_only: bool = True,
         contains: dict[str, str] | None = None,
+        contains_any: dict[str, list[str]] | None = None,
+        auto_filter: bool | None = None,
+        filter_fallback: bool | None = None,
     ) -> list[SearchHit]:
-        del query, where, active_only, contains
+        del (
+            query,
+            where,
+            active_only,
+            contains,
+            contains_any,
+            auto_filter,
+            filter_fallback,
+        )
         return self.hits[: (k or len(self.hits))]
 
     def ask(self, question: str, **_: Any) -> Any:

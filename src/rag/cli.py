@@ -37,6 +37,41 @@ def _add_common(sub: argparse.ArgumentParser) -> None:
     sub.add_argument("--index-dir", default=None)
 
 
+def _add_filter_args(sub: argparse.ArgumentParser) -> None:
+    sub.add_argument("--source", default=None, help="bdns, eu or fr")
+    sub.add_argument("--type", dest="opportunity_type", default=None)
+    sub.add_argument("--sector", default=None, help="substring filter")
+    sub.add_argument("--country", default=None, help="ES, FR, EU or a country name")
+    sub.add_argument("--language", default=None, help="es, fr or en")
+    sub.add_argument(
+        "--status",
+        default=None,
+        choices=("open", "closed", "upcoming"),
+        help="exact status; closed/upcoming imply --all",
+    )
+    sub.add_argument("--beneficiary", default=None, help="pyme, autónomo, ...")
+    sub.add_argument("--location", default=None, help="city/region, e.g. Valencia")
+    sub.add_argument("--deadline-after", default=None, help="YYYY-MM-DD")
+    sub.add_argument("--deadline-before", default=None, help="YYYY-MM-DD")
+    sub.add_argument("--amount-min", type=float, default=None)
+    sub.add_argument("--amount-max", type=float, default=None)
+    sub.add_argument(
+        "--no-auto-filter",
+        action="store_true",
+        help="disable exact filters inferred from the question",
+    )
+    sub.add_argument(
+        "--relax-filters",
+        action="store_true",
+        help="if strict inferred filters return nothing, retry without them",
+    )
+    sub.add_argument(
+        "--explain",
+        action="store_true",
+        help="with --json, wrap the hits together with the applied filters",
+    )
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m src.rag.cli",
@@ -59,21 +94,17 @@ def _parser() -> argparse.ArgumentParser:
     search = sub.add_parser("search", help="retrieve chunks")
     search.add_argument("query", nargs="+")
     search.add_argument("-k", "--top-k", type=int, default=None)
-    search.add_argument("--source", default=None, help="bdns, eu or fr")
-    search.add_argument("--type", dest="opportunity_type", default=None)
-    search.add_argument("--sector", default=None, help="substring filter")
     search.add_argument("--all", action="store_true", help="include closed calls")
     search.add_argument("--json", action="store_true")
+    _add_filter_args(search)
     _add_common(search)
 
     ask = sub.add_parser("ask", help="answer a question with citations")
     ask.add_argument("query", nargs="+")
     ask.add_argument("-k", "--top-k", type=int, default=None)
-    ask.add_argument("--source", default=None)
-    ask.add_argument("--type", dest="opportunity_type", default=None)
-    ask.add_argument("--sector", default=None)
     ask.add_argument("--all", action="store_true")
     ask.add_argument("--json", action="store_true")
+    _add_filter_args(ask)
     _add_common(ask)
 
     stats = sub.add_parser("stats", help="show index health")
@@ -88,16 +119,70 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _filters(args: argparse.Namespace) -> tuple[dict[str, Any], dict[str, str]]:
+def _filters(args: argparse.Namespace) -> tuple[dict[str, Any], dict[str, str], dict[str, list[str]], bool | None]:
+    """Build explicit filters from the CLI flags.
+
+    Returns ``(where, contains, contains_any, active_only)``.  ``active_only``
+    is ``None`` when the flags do not force a state; ``--status closed`` or
+    ``--status upcoming`` return ``False`` so the call is not dropped by the
+    default ``is_active`` restriction.
+    """
+    from .filters import date_filter, location_where
+    from .locations import location_tags_for
+
     where: dict[str, Any] = {}
     if getattr(args, "source", None):
         where["source"] = args.source
     if getattr(args, "opportunity_type", None):
         where["opportunity_type"] = args.opportunity_type
+    if getattr(args, "language", None):
+        where["language"] = args.language
+
+    country = getattr(args, "country", None)
+    if country:
+        from .filters import _COUNTRY_RULES  # local import: rule table
+        from .text import normalize_key
+
+        normalized = normalize_key(country)
+        code = country.upper() if country.upper() in {"ES", "FR", "EU"} else None
+        if code is None:
+            for candidate, aliases in _COUNTRY_RULES:
+                if normalized in {normalize_key(alias) for alias in aliases}:
+                    code = candidate
+                    break
+        where["country"] = code or country
+
+    active_only: bool | None = None
+    status = getattr(args, "status", None)
+    if status:
+        where["status"] = status
+        if status in {"closed", "upcoming"}:
+            active_only = False
+
     contains: dict[str, str] = {}
     if getattr(args, "sector", None):
         contains["sectors"] = args.sector
-    return where, contains
+
+    contains_any: dict[str, list[str]] = {}
+    if getattr(args, "beneficiary", None):
+        contains_any["beneficiaries"] = [args.beneficiary]
+
+    location = getattr(args, "location", None)
+    if location:
+        clause = location_where(location_tags_for(location))
+        if clause:
+            where = {"$and": [where, clause]} if where else clause
+
+    numeric = date_filter(
+        deadline_after=getattr(args, "deadline_after", None),
+        deadline_before=getattr(args, "deadline_before", None),
+        amount_min=getattr(args, "amount_min", None),
+        amount_max=getattr(args, "amount_max", None),
+    )
+    if numeric:
+        where = {"$and": [where, numeric]} if where else numeric
+
+    return where, contains, contains_any, active_only
 
 
 def _print_hits(hits: Sequence[Any]) -> None:
@@ -160,6 +245,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"Chunks:     {data['chunks']}")
             print(f"Embeddings: {data['embedding_model']}")
             print(f"Dimension:  {data['dimension'] or 'unknown'}")
+            print(
+                "Metadata:   "
+                f"v{data.get('metadata_version') or 'legacy'} "
+                f"(expected v{data.get('metadata_version_expected')})"
+            )
             print(f"LLM:        {data['llm_model'] or 'extractive fallback'}")
             print(f"Created:    {data.get('created_at') or 'unknown'}")
             print(
@@ -214,25 +304,39 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         return 2
 
-    where, contains = _filters(args)
+    where, contains, contains_any, forced_active = _filters(args)
+    auto_filter = not getattr(args, "no_auto_filter", False)
+    filter_fallback = bool(getattr(args, "relax_filters", False))
+    active_only = not args.all if forced_active is None else forced_active
+
     if args.command == "search":
-        hits = service.search(
+        hits, plan = service.search_with_filters(
             query,
             k=args.top_k,
             where=where or None,
-            active_only=not args.all,
+            active_only=active_only,
             contains=contains or None,
+            contains_any=contains_any or None,
+            auto_filter=auto_filter,
+            filter_fallback=filter_fallback,
         )
         if args.json:
+            payload: Any = [hit.model_dump() for hit in hits]
+            if getattr(args, "explain", False):
+                payload = {"filters": plan.to_dict(), "hits": payload}
             print(
                 json.dumps(
-                    [hit.model_dump() for hit in hits],
+                    payload,
                     ensure_ascii=False,
                     indent=2,
                     default=str,
                 )
             )
         else:
+            if plan.labels:
+                print("Filtros: " + "; ".join(plan.labels))
+            if plan.relaxed:
+                print("Filtros relajados: " + "; ".join(plan.relaxed))
             _print_hits(hits)
         return 0
 
@@ -240,8 +344,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         query,
         k=args.top_k,
         where=where or None,
-        active_only=not args.all,
+        active_only=active_only,
         contains=contains or None,
+        contains_any=contains_any or None,
+        auto_filter=auto_filter,
+        filter_fallback=filter_fallback,
     )
     if args.json:
         print(

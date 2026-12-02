@@ -19,6 +19,7 @@ from . import config
 from .embeddings import Embedder, RemoteEmbedder
 from .schema import SearchHit
 from .store import VectorStore
+from .text import any_phrase, contains_phrase
 
 log = logging.getLogger("rag.retriever")
 
@@ -163,6 +164,7 @@ class HybridRetriever:
         where: dict[str, Any] | None = None,
         active_only: bool = True,
         contains: dict[str, str] | None = None,
+        contains_any: dict[str, Sequence[str]] | None = None,
     ) -> list[SearchHit]:
         """Return the best ``k`` chunks for ``query``.
 
@@ -174,8 +176,13 @@ class HybridRetriever:
             Drop calls that were already closed when the index was built and
             calls whose deadline has passed since then.
         contains:
-            Case-insensitive substring filters applied to the candidate pool
-            (useful for ``--sector``, which Chroma cannot filter directly).
+            Case-insensitive substring filters applied to the candidate pool;
+            every field must match (AND across fields).
+        contains_any:
+            Case-insensitive substring filters where at least one value per
+            field must match (OR inside a field, AND across fields).  Used by
+            the automatic sector/beneficiary extraction, which works with
+            synonyms such as "IA" or "pyme".
         """
         query = (query or "").strip()
         if not query:
@@ -183,6 +190,14 @@ class HybridRetriever:
 
         k = k or config.top_k()
         candidate_k = max(k, self.candidate_k)
+        if contains or contains_any:
+            # Exact post-filters can discard most of the initial pool, so ask
+            # the vector and BM25 stages for a wider candidate set.
+            expanded = k * config.filter_candidate_multiplier()
+            candidate_k = max(
+                candidate_k,
+                min(config.filter_candidate_max(), expanded),
+            )
         effective_where = _combine_where(
             where, {"is_active": True} if active_only else None
         )
@@ -190,8 +205,12 @@ class HybridRetriever:
         vector_hits = self._vector_search(query, candidate_k, effective_where)
         keyword_hits = self._keyword_search(query, candidate_k, effective_where)
 
-        vector_hits = self._post_filter(vector_hits, contains, active_only)
-        keyword_hits = self._post_filter(keyword_hits, contains, active_only)
+        vector_hits = self._post_filter(
+            vector_hits, contains, contains_any, active_only
+        )
+        keyword_hits = self._post_filter(
+            keyword_hits, contains, contains_any, active_only
+        )
 
         hits = self._fuse(vector_hits, keyword_hits)
         return hits[:k]
@@ -242,6 +261,7 @@ class HybridRetriever:
     def _post_filter(
         hits: list[dict[str, Any]],
         contains: dict[str, str] | None,
+        contains_any: dict[str, Sequence[str]] | None,
         active_only: bool,
     ) -> list[dict[str, Any]]:
         today = date.today()
@@ -250,12 +270,16 @@ class HybridRetriever:
             metadata = hit.get("metadata") or {}
             if active_only and _is_expired(metadata, today):
                 continue
-            if contains:
-                if not all(
-                    needle.lower() in str(metadata.get(field, "")).lower()
-                    for field, needle in contains.items()
-                ):
-                    continue
+            if contains and not all(
+                contains_phrase(str(metadata.get(field, "")), needle)
+                for field, needle in contains.items()
+            ):
+                continue
+            if contains_any and not all(
+                any_phrase(str(metadata.get(field, "")), needles)
+                for field, needles in contains_any.items()
+            ):
+                continue
             filtered.append(hit)
         return filtered
 
