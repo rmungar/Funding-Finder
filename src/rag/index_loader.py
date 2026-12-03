@@ -94,6 +94,7 @@ def describe(path: str | Path | None = None) -> dict[str, Any]:
         "records": manifest.get("row_count") or manifest.get("records"),
         "model": model,
         "backend": backend_for_model(model),
+        "metadata_version": manifest.get("metadata_version"),
         "created_at": manifest.get("created_at"),
         "repo": index_repo(),
         "download_allowed": download_allowed(),

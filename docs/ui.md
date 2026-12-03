@@ -67,6 +67,14 @@ on every click. `RAG_SERVICE_CACHE=0` disables it (tests, or after a re-ingest).
 The download is idempotent and lives on the container disk. On a free Space a
 cold start pays it again; a persistent volume is not required for the demo.
 
+The RAG layer also infers exact filters (country, source, status, type, sector,
+beneficiary, location, amount and deadline) from the profile. They need the
+metadata v2 layout written by the current ingest: an older index keeps working
+in semantic mode, but the sidebar warns that those filters are disabled until
+`python -m src.rag.cli ingest --rebuild` updates `manifest.json`. The agent
+bridge relaxes only the inferred filters (never the active/legacy guard) when a
+strict search returns nothing, so a profile still produces a shortlist.
+
 ### Publishing the index (one time)
 
 ```bash
@@ -145,7 +153,7 @@ The Space pins `sdk_version: 5.50.0` and `python_version: "3.12"`.
 ## Tests
 
 ```bash
-pytest -q                          # 49 tests, no model and no network
+pytest -q                          # 68 tests, no model and no network
 python scripts/rag_eval.py --unit-only
 python scripts/rag_smoke_test.py --unit-only
 ```

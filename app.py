@@ -55,6 +55,7 @@ from agent.ui_helpers import (  # noqa: E402
 )
 from src.rag import index_loader  # noqa: E402
 from src.rag import config as rag_config  # noqa: E402
+from src.rag.metadata import METADATA_VERSION  # noqa: E402
 
 SECTORS = [
     "IA / datos",
@@ -166,6 +167,21 @@ def index_markdown(info: dict | None = None) -> str:
             f"\n\n> ⚠️ El índice se construyó con el backend `{index_backend}` "
             f"pero la app usa `{active_backend}`. Define "
             f"`RAG_EMBEDDING_BACKEND={index_backend}` o reconstruye el índice."
+        )
+    metadata_version = info.get("metadata_version")
+    try:
+        metadata_ready = (
+            metadata_version is not None
+            and int(metadata_version) >= METADATA_VERSION
+        )
+    except (TypeError, ValueError):
+        metadata_ready = False
+    if not metadata_ready:
+        text += (
+            "\n\n> ⚠️ Este índice no tiene los metadatos v2 que usan los filtros "
+            "exactos (ubicación, sector, importe, plazo). La búsqueda sigue "
+            "funcionando en modo semántico. Reconstruye con "
+            "`python -m src.rag.cli ingest --rebuild` para activarlos."
         )
     return text
 
