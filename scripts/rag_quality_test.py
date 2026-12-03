@@ -199,7 +199,7 @@ def main() -> int:
             break
     check(len(sampled) == 5, "5 real records were sampled from the parquet")
     for record in sampled:
-        hits = service.search(record.title, k=5, active_only=False)
+        hits = service.search(record.title, k=5, active_only=False, auto_filter=False)
         found = any(
             str(hit.metadata.get("opportunity_id")) == record.opportunity_id
             or fold(hit.title) == fold(record.title)
@@ -249,6 +249,41 @@ def main() -> int:
                 all(sector.lower() in str(hit.metadata.get("sectors", "")).lower() for hit in filtered),
                 "contains filter is exact",
             )
+
+    # Automatic query filters (only on a rebuilt metadata-v2 index).
+    print("\n== automatic filters ==")
+    if service.metadata_ready():
+        auto_hits, plan = service.search_with_filters(
+            "ayudas de IA en Valencia entre 10000 y 50000 euros", k=5
+        )
+        check(bool(plan.labels), "the query yields exact filter labels")
+        check(
+            any("ubicación" in label for label in plan.labels),
+            "Valencia is extracted as a location",
+        )
+        check(bool(auto_hits), "the strict auto-filter plan returns hits")
+        check(
+            all(
+                "valencia" in str(hit.metadata.get("location_tags", ""))
+                or "valencia" in str(hit.metadata.get("geography", ""))
+                for hit in auto_hits
+            ),
+            "the automatic location filter is exact",
+        )
+        amounts = [
+            hit.metadata.get("amount_value")
+            for hit in auto_hits
+            if hit.metadata.get("amount_value") is not None
+        ]
+        check(
+            all(10000 <= float(amount) <= 50000 for amount in amounts),
+            "the automatic amount range is exact",
+        )
+    else:
+        check(
+            not service.metadata_ready(),
+            "a legacy index disables automatic filters instead of returning nothing",
+        )
 
     expired = service.search("ayudas", k=50, active_only=False)
     expired_hits = [

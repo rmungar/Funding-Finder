@@ -24,7 +24,13 @@ Two deliberate production changes:
 2. **The index carries opportunity metadata** (title, organisation, URL,
    deadline, amount, sectors, beneficiaries, source) so every answer can cite
    the official call. Chroma metadata cannot hold `None`, so empty values are
-   dropped and lists are joined with ` | `.
+   dropped and lists are joined with ` | `. The schema also stores exact
+   filter keys: normalized scalars (`opportunity_type_norm`,
+   `organization_norm`), numbered list slots (`sector_1..N`,
+   `beneficiary_1..N`, `geography_1..N`, `location_1..N`), numeric ranges
+   (`amount_value`, `deadline_ordinal`, `opens_ordinal`,
+   `published_ordinal`) and derived city/region tags. See
+   *Exact metadata filters* below.
 
 ## Corpus and chunking
 
@@ -37,6 +43,12 @@ row per opportunity from BDNS, EU Funding & Tenders and French aids).
   period. Repeated fields are de-duplicated.
 * Metadata: identifiers, source, URL, dates, amount, currency, sectors,
   beneficiaries, documents, geography, language, `is_active` and `indexed_at`.
+  `amount_text` becomes `amount_value` only when it is a plain number (French
+  prose such as "80 % des dépenses" is never turned into an amount), and dates
+  are stored as `date.toordinal()` integers so Chroma can compare them.
+  City/region tags are extracted from the title, summary, description,
+  organisation and geography with `src/rag/locations.py`, because BDNS stores
+  `geography = ["España"]` for every call.
 * A record that fits in 256 tokens becomes **one chunk**. Longer records are
   split section by section with 32-token overlap, and every window keeps the
   header (`Convocatoria`, `Organismo`, `Plazo`, `Importe`, …) so it is
@@ -174,6 +186,60 @@ python -m src.rag.cli ask "¿Cuál es el plazo?" --json
 `ask` returns a grounded answer plus one citation per opportunity. With
 `RAG_LLM_MODEL` empty (the default) it returns a deterministic extractive
 answer, so the whole pipeline can be tested without API keys.
+
+## Exact metadata filters
+
+Semantic search is good at meaning and bad at entities: "IA" can retrieve
+"familia", and "Valencia" can retrieve unrelated neighbours. Before the vector
+search, `src/rag/filters.py` turns the categorical parts of the question into
+exact Chroma filters:
+
+| What | Metadata | Example query |
+|---|---|---|
+| Country | `country` (`ES`, `FR`, `EU`) | "ayudas en Francia" |
+| Source | `source` (`bdns`, `fr`, `eu`) | "convocatorias BDNS" |
+| Status | `status` + `is_active` | "subvenciones abiertas" |
+| Language | `language` | "en francés" |
+| Type | `opportunity_type_norm` | "préstamos", "garantías" |
+| Sector | `contains_any` over `sectors` | "IA", "digitalización" |
+| Beneficiary | `contains_any` over `beneficiaries` | "pymes", "autónomos" |
+| Location | `location_1..N` / `geography_1..N` | "en Valencia" |
+| Amount | `amount_value` (`$gte`/`$lte`) | "entre 10.000 y 50.000 €" |
+| Deadline | `deadline_ordinal` (`$gte`/`$lte`) | "antes de 2027-01-01" |
+
+The same filter is applied to the vector search and the BM25 corpus, so a
+keyword-only hit cannot leak from another source or region. Sector and
+beneficiary synonyms use an exact, accent-folded phrase match over the
+candidate pool (`contains_any`), not a loose substring.
+
+Automatic extraction is on by default (`RAG_AUTO_FILTER=true`). It is strict:
+if "Valencia" matches nothing, the search does **not** silently return Madrid.
+`--relax-filters` (or `RAG_FILTER_FALLBACK=true`) retries with progressively
+broader filters only when the strict plan is empty; the agent bridge enables it
+so a profile always produces a shortlist, and `RagAnswer.filters.relaxed`
+records what was dropped.
+
+The filter flags are available on `search` and `ask`:
+
+```powershell
+python -m src.rag.cli search "digitalización" --country ES --status open
+python -m src.rag.cli search "ayudas" --location Valencia --sector IA
+python -m src.rag.cli search "financiación" --amount-min 10000 --amount-max 50000
+python -m src.rag.cli search "ayudas" --deadline-after 2026-06-01 --language es
+python -m src.rag.cli search "ayudas" --no-auto-filter   # pure semantic
+python -m src.rag.cli search "ayudas en Valencia" --relax-filters
+```
+
+`--json` on `search` keeps returning the list of hits; add `--explain` to wrap
+it as `{"filters": {...}, "hits": [...]}`. `ask` includes the applied plan
+under `filters`.
+
+> **Rebuild required.** The derived keys are written by the current ingestion
+> pipeline (`METADATA_VERSION = 2`). An index built before this change has no
+> `location_*`, `amount_value` or `deadline_ordinal` keys. `stats`/`doctor`
+> report it as `legacy`, and the service disables automatic filters instead of
+> returning zero rows. Run `python -m src.rag.cli ingest --rebuild` once to
+> enable them.
 
 ## Configure the LLM
 
@@ -407,7 +473,7 @@ fake store and retriever. None of these tests need a model, network or API key.
 | `No embedding API key` | Set `OPENROUTER_API_KEY` in `.env`, or use `RAG_EMBEDDING_BACKEND=local`. |
 | `429` while ingesting | Free tier: 20 req/min, 50 req/day. Resume later (`ingest` is idempotent), lower `RAG_EMBEDDING_BATCH_SIZE`, or use a paid model. |
 | `Chroma query failed` | Delete `data/rag_index/` and run `ingest --rebuild`. |
-| `Expected operand value to be an int or a float` | Chroma only compares numbers; deadlines are ISO strings. Use `active_only` / `--all` instead of a `$lt` date filter. |
+| `Expected operand value to be an int or a float` | Chroma only compares numbers. Use `deadline_ordinal` (the schema stores `date.toordinal()`), `--deadline-after/--deadline-before`, or rebuild a legacy index that only has ISO `deadline` strings. |
 | Answers are the extractive list | `RAG_LLM_MODEL` empty, the free model was rate-limited, or it returned nothing. Check the warning; set a paid model for reliable answers. |
 | `manifest model ... differs` | The embedding model changed; run `ingest --rebuild`. |
 | OpenRouter returns `No auth credentials found` | Set `OPENROUTER_API_KEY` (or `RAG_LLM_API_KEY`) in `.env`. |

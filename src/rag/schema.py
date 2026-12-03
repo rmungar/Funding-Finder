@@ -112,3 +112,6 @@ class RagAnswer(BaseModel):
     model: str | None = None
     grounded: bool = True
     usage: dict[str, Any] = Field(default_factory=dict)
+    # Exact metadata filters inferred from the question (where/contains/…)
+    # and the labels shown to the user.  Empty for a purely semantic query.
+    filters: dict[str, Any] = Field(default_factory=dict)

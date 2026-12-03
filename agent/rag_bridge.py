@@ -131,8 +131,11 @@ def build_opportunities(
     limit = limit or 10
     query = profile_query(profile)
     # Ask for more chunks than opportunities: several chunks of the same call
-    # are useful evidence for extraction.
-    hits = service.search(query, k=max(limit * 5, limit))
+    # are useful evidence for extraction.  The agent must always produce a
+    # shortlist, so it relaxes inferred filters when the strict plan is empty.
+    hits = service.search(
+        query, k=max(limit * 5, limit), filter_fallback=True
+    )
     groups = _group_by_opportunity(hits)[:limit]
     if not groups:
         raise RagBridgeError("No active opportunities matched the profile.")
@@ -199,4 +202,6 @@ def answer_for_profile(
         "¿Qué convocatorias de financiación encajan con este perfil y qué "
         f"plazos, importes y requisitos indican? Perfil: {profile_query(profile)}"
     )
-    return service.ask(question, k=limit or 5).answer
+    return service.ask(
+        question, k=limit or 5, filter_fallback=True
+    ).answer

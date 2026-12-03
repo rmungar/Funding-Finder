@@ -180,6 +180,31 @@ def candidate_k() -> int:
     return _int("RAG_CANDIDATE_K", 20)
 
 
+def auto_filter() -> bool:
+    """Infer exact metadata filters from the user query by default."""
+    return _bool("RAG_AUTO_FILTER", True)
+
+
+def filter_fallback() -> bool:
+    """Relax inferred filters only when the strict search returns nothing.
+
+    The default is strict: a question about Valencia must not silently return
+    Madrid calls.  The agent bridge enables the fallback so a profile still
+    produces a shortlist, and the answer records which filter was relaxed.
+    """
+    return _bool("RAG_FILTER_FALLBACK", False)
+
+
+def filter_candidate_multiplier() -> int:
+    """Extra candidates fetched when an exact post-filter is active."""
+    return max(1, _int("RAG_FILTER_CANDIDATE_MULTIPLIER", 10))
+
+
+def filter_candidate_max() -> int:
+    """Upper bound for the expanded candidate pool (avoids huge BM25 scans)."""
+    return max(1, _int("RAG_FILTER_CANDIDATE_MAX", 200))
+
+
 def rrf_k() -> int:
     """Constant of Reciprocal Rank Fusion (the notebook concatenated lists)."""
     return _int("RAG_RRF_K", 60)

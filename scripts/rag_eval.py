@@ -131,7 +131,8 @@ class FixtureRetriever:
 
 def _search_callable(service: Any) -> Callable[[str, int], list[SearchHit]]:
     def search(query: str, k: int) -> list[SearchHit]:
-        return service.search(query, k=k, active_only=False)
+        # Benchmark raw retrieval: query parsing must not change the pool.
+        return service.search(query, k=k, active_only=False, auto_filter=False)
 
     return search
 
@@ -525,7 +526,9 @@ def evaluate_full_index(
                 break
         found = 0
         for record in sampled:
-            hits = service.search(record.title, k=5, active_only=False)
+            hits = service.search(
+                record.title, k=5, active_only=False, auto_filter=False
+            )
             if any(
                 str(hit.metadata.get("opportunity_id")) == record.opportunity_id
                 or fold(hit.title) == fold(record.title)

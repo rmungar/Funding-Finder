@@ -15,7 +15,15 @@ from pathlib import Path
 from typing import Any, Iterable, Iterator
 
 from . import config
+from .locations import extract_locations
+from .metadata import (
+    MAX_BENEFICIARY_SLOTS,
+    MAX_GEOGRAPHY_SLOTS,
+    MAX_LOCATION_SLOTS,
+    MAX_SECTOR_SLOTS,
+)
 from .schema import FundingOpportunity
+from .text import normalize_key, parse_amount
 
 log = logging.getLogger("rag.dataset")
 
@@ -51,6 +59,16 @@ _COLUMNS = [
 ]
 
 _CLOSED_STATUSES = {"cerrada", "cerrado", "closed", "closed_for_application"}
+
+# The published parquet can have ``country``/``geography`` empty even though
+# the source is unambiguous.  These defaults make the exact country and
+# geography filters usable; explicit values always win.
+_SOURCE_COUNTRIES = {"bdns": "ES", "eu": "EU", "fr": "FR"}
+_SOURCE_GEOGRAPHY = {
+    "bdns": ["España"],
+    "eu": ["Unión Europea"],
+    "fr": ["France"],
+}
 
 
 # Parsing helpers -----------------------------------------------------------
@@ -113,6 +131,28 @@ def _as_datetime(value: Any) -> datetime | None:
     return None
 
 
+def _ordinal(value: date | None) -> int | None:
+    """Numeric date for Chroma range filters (``$gte``/``$lte``).
+
+    Chroma cannot compare ISO strings.  ``date.toordinal()`` gives a stable
+    integer, and obviously invalid dates (the source has a ``3112-10-20``
+    outlier) are ignored instead of poisoning every range query.
+    """
+    if value is None or not (1900 <= value.year <= 2100):
+        return None
+    return value.toordinal()
+
+
+def _amount_value(value: Any) -> float | None:
+    """Parse ``amount_text`` only when it is a plain number.
+
+    Many French rows contain prose ("Subvention représentant 80 % ..."), so
+    taking the first number would turn a percentage into an amount.  Only a
+    field that is entirely numeric is exposed as a filterable float.
+    """
+    return parse_amount(_text(value))
+
+
 def _raw_dict(value: Any) -> dict[str, Any]:
     if isinstance(value, dict):
         return value
@@ -133,17 +173,24 @@ def _row_to_opportunity(row: dict[str, Any]) -> FundingOpportunity | None:
 
     raw = _raw_dict(row.get("raw_json"))
     title = _text(row.get("title")) or opportunity_id
+    source = _text(row.get("source"))
+    country = _optional_text(row.get("country")) or _SOURCE_COUNTRIES.get(
+        source.lower()
+    )
+    geography = _string_list(row.get("geography")) or list(
+        _SOURCE_GEOGRAPHY.get(source.lower(), [])
+    )
     return FundingOpportunity(
         opportunity_id=opportunity_id,
-        source=_text(row.get("source")),
+        source=source,
         source_id=_text(row.get("source_id")),
         title=title,
         organization=_text(row.get("organization")),
         description=_text(row.get("description")),
         summary=_text(row.get("summary")),
         url=_optional_text(row.get("url")),
-        country=_optional_text(row.get("country")),
-        geography=_string_list(row.get("geography")),
+        country=country,
+        geography=geography,
         opportunity_type=_optional_text(row.get("opportunity_type")),
         status=_optional_text(row.get("status")),
         is_open=_as_bool(row.get("is_open")),
@@ -386,38 +433,87 @@ def is_active(record: FundingOpportunity, today: date | None = None) -> bool:
 
 
 def metadata(record: FundingOpportunity, *, today: date | None = None) -> dict[str, Any]:
-    """Chroma-compatible metadata (no ``None`` values are allowed)."""
+    """Chroma-compatible metadata (no ``None`` values are allowed).
+
+    Besides the display fields, the index keeps normalized keys for exact
+    filtering: ``sector_1..N``, ``beneficiary_1..N``, ``geography_1..N`` and
+    ``location_1..N``.  Chroma cannot store arrays, so the numbered keys are
+    the portable way to implement membership filters (``$or`` over the slots).
+    """
     today = today or date.today()
+
+    sector_keys = [normalize_key(value) for value in record.sectors]
+    sector_keys = [value for value in sector_keys if value]
+    beneficiary_keys = [normalize_key(value) for value in record.beneficiaries]
+    beneficiary_keys = [value for value in beneficiary_keys if value]
+    geography_keys = [normalize_key(value) for value in record.geography]
+    geography_keys = [value for value in geography_keys if value]
+
+    # The BDNS geography is always "España"; city/region names often appear
+    # only in the title or description, so derive location tags from the text.
+    location_text = " ".join(
+        part
+        for part in (
+            record.title,
+            record.summary,
+            record.description,
+            record.organization,
+            " ".join(record.geography),
+        )
+        if part
+    )
+    location_keys = extract_locations(location_text)
+
     values: dict[str, Any] = {
         "opportunity_id": record.opportunity_id,
         "source": record.source,
         "source_id": record.source_id,
         "title": record.title,
         "organization": record.organization,
+        "organization_norm": normalize_key(record.organization) or None,
         # ``description``/``summary`` live in the chunk text, not in metadata:
         # repeating them per chunk would bloat the Chroma database.
         "url": record.url,
         "country": record.country,
         "opportunity_type": record.opportunity_type,
+        "opportunity_type_norm": normalize_key(record.opportunity_type) or None,
         "status": record.status,
         "is_open": record.is_open,
         "is_upcoming": record.is_upcoming,
         "is_permanent": record.is_permanent,
         "deadline": record.deadline.isoformat() if record.deadline else None,
+        "deadline_ordinal": _ordinal(record.deadline),
         "opens_at": record.opens_at.isoformat() if record.opens_at else None,
+        "opens_ordinal": _ordinal(record.opens_at),
         "published_at": (
             record.published_at.isoformat() if record.published_at else None
         ),
+        "published_ordinal": _ordinal(record.published_at),
         "amount_text": record.amount_text,
+        "amount_value": _amount_value(record.amount_text),
         "currency": record.currency,
         "sectors": " | ".join(record.sectors) or None,
+        "sectors_norm": " | ".join(sector_keys) or None,
         "beneficiaries": " | ".join(record.beneficiaries) or None,
+        "beneficiaries_norm": " | ".join(beneficiary_keys) or None,
         "geography": " | ".join(record.geography) or None,
+        "geography_norm": " | ".join(geography_keys) or None,
+        "location_tags": " | ".join(location_keys) or None,
         "documents": " | ".join(record.documents) or None,
         "language": record.language,
         "is_active": is_active(record, today),
         "indexed_at": today.isoformat(),
     }
+
+    for index, key in enumerate(sector_keys[:MAX_SECTOR_SLOTS], start=1):
+        values[f"sector_{index}"] = key
+    for index, key in enumerate(beneficiary_keys[:MAX_BENEFICIARY_SLOTS], start=1):
+        values[f"beneficiary_{index}"] = key
+    for index, key in enumerate(geography_keys[:MAX_GEOGRAPHY_SLOTS], start=1):
+        values[f"geography_{index}"] = key
+    for index, key in enumerate(location_keys[:MAX_LOCATION_SLOTS], start=1):
+        values[f"location_{index}"] = key
+
     return {key: value for key, value in values.items() if value is not None}
 
 

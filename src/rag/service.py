@@ -19,7 +19,9 @@ from typing import Any
 
 from . import config
 from .embeddings import Embedder, RemoteEmbedder, build_embedder
+from .filters import QueryFilters, explicit_filters, extract_filters
 from .generator import generate
+from .metadata import METADATA_VERSION
 from .retriever import HybridRetriever
 from .schema import Citation, RagAnswer, SearchHit
 from .store import VectorStore
@@ -49,6 +51,27 @@ class RagService:
         self._embedder: Embedder | RemoteEmbedder | None = None
         self._store: VectorStore | None = None
         self._retriever: HybridRetriever | None = None
+        self._legacy_warned = False
+
+    # Metadata schema --------------------------------------------------------
+
+    def metadata_version(self) -> int | None:
+        """Version recorded in ``manifest.json`` (``None`` for legacy/missing)."""
+        try:
+            payload = json.loads(
+                (self.index_dir / "manifest.json").read_text(encoding="utf-8")
+            )
+        except (OSError, ValueError):
+            return None
+        try:
+            return int(payload.get("metadata_version"))
+        except (TypeError, ValueError):
+            return None
+
+    def metadata_ready(self) -> bool:
+        """Whether the index has the slots/ranges used by the auto filters."""
+        version = self.metadata_version()
+        return version is not None and version >= METADATA_VERSION
 
     # Lazy components --------------------------------------------------------
 
@@ -80,15 +103,111 @@ class RagService:
         where: dict[str, Any] | None = None,
         active_only: bool = True,
         contains: dict[str, str] | None = None,
+        contains_any: dict[str, list[str]] | None = None,
+        auto_filter: bool | None = None,
+        filter_fallback: bool | None = None,
     ) -> list[SearchHit]:
-        """Return the most relevant chunks for ``query``."""
-        return self.retriever.search(
+        """Return the most relevant chunks for ``query``.
+
+        ``auto_filter`` (default ``RAG_AUTO_FILTER``) infers exact metadata
+        filters from the question.  ``filter_fallback`` (default
+        ``RAG_FILTER_FALLBACK``) retries with progressively broader inferred
+        filters only when the strict search returns nothing.
+        """
+        hits, _ = self.search_with_filters(
             query,
             k=k,
             where=where,
             active_only=active_only,
             contains=contains,
+            contains_any=contains_any,
+            auto_filter=auto_filter,
+            filter_fallback=filter_fallback,
         )
+        return hits
+
+    def search_with_filters(
+        self,
+        query: str,
+        *,
+        k: int | None = None,
+        where: dict[str, Any] | None = None,
+        active_only: bool = True,
+        contains: dict[str, str] | None = None,
+        contains_any: dict[str, list[str]] | None = None,
+        auto_filter: bool | None = None,
+        filter_fallback: bool | None = None,
+    ) -> tuple[list[SearchHit], QueryFilters]:
+        """Like :meth:`search`, but also returns the exact filters used.
+
+        The caller can show ``plan.to_dict()`` to explain why a result set is
+        narrow, and ``plan.relaxed`` to warn that a strict filter had to be
+        dropped to avoid an empty answer.
+        """
+        use_auto = config.auto_filter() if auto_filter is None else auto_filter
+        if use_auto and not self.metadata_ready():
+            # The current index predates the derived metadata (location_*,
+            # amount_value, deadline_ordinal, ...).  Applying those filters
+            # would match zero rows, so keep the semantic search until the
+            # index is rebuilt with `ingest --rebuild`.
+            use_auto = False
+            if not self._legacy_warned:
+                self._legacy_warned = True
+                log.warning(
+                    "Index metadata is legacy (version %s < %s); automatic "
+                    "exact filters are disabled. Rebuild with `python -m "
+                    "src.rag.cli ingest --rebuild` to enable them.",
+                    self.metadata_version(),
+                    METADATA_VERSION,
+                )
+        use_fallback = (
+            config.filter_fallback()
+            if filter_fallback is None
+            else filter_fallback
+        )
+        explicit = explicit_filters(
+            where=where,
+            contains=contains,
+            contains_any=contains_any,
+        )
+
+        if not use_auto:
+            hits = self.retriever.search(
+                query,
+                k=k,
+                where=explicit.combined_where(),
+                active_only=active_only,
+                contains=explicit.contains or None,
+                contains_any=explicit.contains_any or None,
+            )
+            return hits, explicit
+
+        inferred = extract_filters(query)
+        candidates = (
+            [inferred, *inferred.relaxations()]
+            if use_fallback and not inferred.is_empty()
+            else [inferred]
+        )
+
+        merged = explicit.merge(inferred)
+        for candidate in candidates:
+            merged = explicit.merge(candidate)
+            effective_active = (
+                active_only
+                if merged.active_only is None
+                else bool(merged.active_only)
+            )
+            hits = self.retriever.search(
+                query,
+                k=k,
+                where=merged.combined_where(),
+                active_only=effective_active,
+                contains=merged.contains or None,
+                contains_any=merged.contains_any or None,
+            )
+            if hits:
+                return hits, merged
+        return [], merged
 
     def ask(
         self,
@@ -98,14 +217,20 @@ class RagService:
         where: dict[str, Any] | None = None,
         active_only: bool = True,
         contains: dict[str, str] | None = None,
+        contains_any: dict[str, list[str]] | None = None,
+        auto_filter: bool | None = None,
+        filter_fallback: bool | None = None,
     ) -> RagAnswer:
         """Retrieve evidence and generate a grounded, cited answer."""
-        hits = self.search(
+        hits, plan = self.search_with_filters(
             question,
             k=k,
             where=where,
             active_only=active_only,
             contains=contains,
+            contains_any=contains_any,
+            auto_filter=auto_filter,
+            filter_fallback=filter_fallback,
         )
         # Retrieval works on chunks, so the same call can appear several times.
         # The answer should mention each opportunity once, with its best chunk.
@@ -119,6 +244,7 @@ class RagService:
             model=model,
             grounded=bool(hits),
             usage=usage,
+            filters=plan.to_dict(),
         )
 
     def stats(self) -> dict[str, Any]:
@@ -197,12 +323,29 @@ class RagService:
             if recorded_dimension is None:
                 warnings.append("manifest.dimension is missing.")
 
+        metadata_version: int | None = None
+        raw_version = manifest.get("metadata_version")
+        if raw_version is not None:
+            try:
+                metadata_version = int(raw_version)
+            except (TypeError, ValueError):
+                metadata_version = None
+        if metadata_version is None or metadata_version < METADATA_VERSION:
+            warnings.append(
+                "The index uses the legacy metadata schema "
+                f"(version {metadata_version or 'unknown'}; expected "
+                f"{METADATA_VERSION}). Rebuild it with `ingest --rebuild` to "
+                "enable exact location, sector, amount and deadline filters."
+            )
+
         return {
             "index_dir": str(self.index_dir),
             "collection": self.collection,
             "chunks": count,
             "embedding_model": manifest.get("embedding_model", self.embedding_model),
             "dimension": manifest.get("dimension"),
+            "metadata_version": metadata_version,
+            "metadata_version_expected": METADATA_VERSION,
             "llm_model": self.llm_model or None,
             "manifest": manifest or None,
             "created_at": created_at,
@@ -249,6 +392,12 @@ class RagService:
                 f"(limit {stats.get('index_max_age_days')})"
             ),
         )
+        version = stats.get("metadata_version")
+        add(
+            "metadata_schema",
+            isinstance(version, int) and version >= METADATA_VERSION,
+            f"version={version or 'legacy'} (expected {METADATA_VERSION})",
+        )
         add(
             "llm",
             True,
@@ -258,7 +407,9 @@ class RagService:
 
         if probe:
             try:
-                hits = self.search("subvenciones para pymes", k=1)
+                hits = self.search(
+                    "subvenciones para pymes", k=1, auto_filter=False
+                )
                 add(
                     "probe_search",
                     bool(hits),
