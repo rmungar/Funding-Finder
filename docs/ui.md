@@ -88,8 +88,16 @@ an OpenRouter key or burn the 50 requests/day quota.
 
 `--dry-run` prints the files, size and manifest without uploading. The upload
 is incremental, so re-publishing after a re-ingest only pushes changed files.
-The dataset can be public (recommended: judges need no token); if it is private,
-set `HF_TOKEN` as a Space secret.
+The dataset must be public for the judges to test it without a token; a private
+dataset only works for the Space if `HF_TOKEN` is stored as a secret.
+
+Before deploying, check the published dataset anonymously:
+
+- the repository id matches `RAG_INDEX_REPO`;
+- `manifest.json` says `metadata_version: 2` (otherwise exact filters are off);
+- `embedding_model` is `Qwen/Qwen3-Embedding-0.6B` for the keyless `local`
+  backend;
+- an unauthenticated download of `manifest.json` returns 200, not 401.
 
 ## Deploying the Space
 
@@ -129,11 +137,11 @@ repository now supports two backends:
 | `openrouter` | `nvidia/nemotron-3.5-embed-1b:free` (2048 dims) | Free tier, 50 req/day shared with chat | Yes |
 
 `app.py` defaults to `local` **before** reading the config, so the Space works
-without keys with a Qwen-built index (the one published before the OpenRouter
-change). `manifest.json` records the model; the sidebar shows a warning when it
-does not match the active backend. If the index was built with OpenRouter
-embeddings, set `RAG_EMBEDDING_BACKEND=openrouter` and `OPENROUTER_API_KEY` as a
-Space secret, or rebuild with `RAG_EMBEDDING_BACKEND=local`.
+without keys with a Qwen-built index. `manifest.json` records the model; the
+sidebar shows a warning when it does not match the active backend. If the index
+was built with OpenRouter embeddings, set `RAG_EMBEDDING_BACKEND=openrouter`
+and `OPENROUTER_API_KEY` as a Space secret, or rebuild with
+`RAG_EMBEDDING_BACKEND=local`.
 
 `HF_TOKEN` is only needed as a **secret** when the index dataset is private.
 
