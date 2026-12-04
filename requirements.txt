@@ -6,7 +6,6 @@ requests
 duckdb==1.5.6
 dlt[duckdb]>=1.10
 dbt-duckdb>=1.9
-dotenv
 
 # RAG layer (see docs/rag.md): Qwen3 embeddings, Chroma, BM25, HF parquet
 sentence-transformers>=5,<6
