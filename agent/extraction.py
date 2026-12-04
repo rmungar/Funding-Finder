@@ -23,6 +23,8 @@ from typing import Any, Iterable, Sequence
 
 from pydantic import BaseModel, Field
 
+from src.rag import config as rag_config
+from src.rag.cache import JsonFileCache, stable_key
 from src.rag.schema import SearchHit
 
 from .llm import LLMError, call_model_json
@@ -34,6 +36,10 @@ log = logging.getLogger("agent.extraction")
 MAX_CRITERIA = 10
 MAX_EVIDENCE_CHARS = 500
 MAX_CONTEXT_CHARS = 14_000
+
+# Bump when the extraction prompt or the deterministic rules change, so cached
+# results from an older algorithm are not reused.
+EXTRACTION_CACHE_VERSION = 1
 
 
 # Models ---------------------------------------------------------------------
@@ -60,9 +66,11 @@ class ExtractedRequirements(BaseModel):
     amount: str | None = None
     notes: list[str] = Field(default_factory=list)
     source_url: str | None = None
-    # ``method``/``error`` are bookkeeping fields, not part of the LLM schema.
+    # ``method``/``error``/``cached`` are bookkeeping fields, not part of the
+    # LLM schema.
     method: str = Field(default="deterministic", exclude=True)
     error: str | None = Field(default=None, exclude=True)
+    cached: bool = Field(default=False, exclude=True)
 
 
 # Text helpers ---------------------------------------------------------------
@@ -481,6 +489,76 @@ def _llm_extract(
     return _normalise_llm(parsed, opportunity, hits)
 
 
+# Cache ----------------------------------------------------------------------
+
+
+def _cache_key(
+    opportunity: Opportunity,
+    hits: Sequence[SearchHit],
+    llm_model: str | None,
+) -> str:
+    """Content-addressed key: same call + same text + same model -> same key."""
+    evidence = [
+        {
+            "id": hit.id,
+            "text": hit.text,
+            "url": hit.url,
+            "deadline": hit.metadata.get("deadline"),
+            "amount_text": hit.metadata.get("amount_text"),
+            "currency": hit.metadata.get("currency"),
+        }
+        for hit in hits
+    ]
+    return stable_key(
+        "extraction",
+        EXTRACTION_CACHE_VERSION,
+        llm_model or "deterministic",
+        opportunity.model_dump(mode="json"),
+        evidence,
+    )
+
+
+def _load_cached(
+    cache: JsonFileCache | None,
+    key: str,
+    usage: Usage | None,
+) -> ExtractedRequirements | None:
+    if cache is None:
+        return None
+    payload = cache.get(key)
+    if not isinstance(payload, dict) or "requirements" not in payload:
+        return None
+    try:
+        result = ExtractedRequirements.model_validate(payload["requirements"])
+    except (TypeError, ValueError) as exc:  # corrupt/old entry: ignore it
+        log.warning("Ignoring invalid extraction cache entry: %s", exc)
+        return None
+    result.method = str(payload.get("method") or "deterministic")
+    result.error = payload.get("error")
+    result.cached = True
+    if usage is not None:
+        usage.cache_hits += 1
+    return result
+
+
+def _store_cached(
+    cache: JsonFileCache | None,
+    key: str,
+    result: ExtractedRequirements,
+) -> None:
+    # Never cache a failed LLM call: the next run should retry the provider.
+    if cache is None or result.error:
+        return
+    cache.set(
+        key,
+        {
+            "requirements": result.model_dump(mode="json"),
+            "method": result.method,
+            "error": result.error,
+        },
+    )
+
+
 # Public API -----------------------------------------------------------------
 
 
@@ -490,13 +568,31 @@ def extract_requirements(
     *,
     llm_model: str | None = None,
     usage: Usage | None = None,
+    use_cache: bool | None = None,
 ) -> ExtractedRequirements:
     """Extract requirements from retrieved chunks.
 
     ``llm_model`` is the LiteLLM id.  When it is empty (or the call fails) the
     deterministic fallback is used, so the pipeline never depends on an API.
+
+    Results are cached on disk by opportunity text, metadata and model.  A
+    repeated run against an unchanged weekly corpus therefore makes no LLM
+    call for the extraction step.  Failed LLM calls are not cached.
     """
     hits = list(hits)
+    enabled = rag_config.cache_enabled() if use_cache is None else use_cache
+    cache = JsonFileCache("agent_extraction", enabled=enabled) if enabled else None
+    key = _cache_key(opportunity, hits, llm_model)
+
+    cached = _load_cached(cache, key, usage)
+    if cached is not None:
+        log.info(
+            "Extraction cache hit for %s (%s criteria)",
+            opportunity.id,
+            len(cached.criteria),
+        )
+        return cached
+
     if llm_model:
         try:
             result = _llm_extract(
@@ -507,6 +603,7 @@ def extract_requirements(
                 len(result.criteria),
                 opportunity.id,
             )
+            _store_cached(cache, key, result)
             return result
         except (LLMError, ValueError, TypeError) as exc:
             log.warning(
@@ -522,7 +619,9 @@ def extract_requirements(
             ]
             return result
 
-    return deterministic_extract(opportunity, hits)
+    result = deterministic_extract(opportunity, hits)
+    _store_cached(cache, key, result)
+    return result
 
 
 def criteria_as_dicts(requirements: ExtractedRequirements) -> list[dict[str, Any]]:

@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from . import config
+from .cache import JsonFileCache, stable_key
 from .embeddings import Embedder, RemoteEmbedder, build_embedder
 from .filters import QueryFilters, explicit_filters, extract_filters
 from .generator import generate
@@ -46,7 +47,11 @@ class RagService:
         self.index_dir = Path(index_dir or config.index_dir())
         self.collection = collection or config.collection_name()
         self.embedding_model = embedding_model or config.embedding_model()
-        self.llm_model = llm_model if llm_model is not None else config.llm_model()
+        # ``RAG_ANSWER_MODEL`` overrides ``RAG_LLM_MODEL`` for final answers;
+        # extraction and matching have their own stage variables.
+        self.llm_model = (
+            llm_model if llm_model is not None else config.answer_model()
+        )
         self._embedder: Embedder | RemoteEmbedder | None = None
         self._store: VectorStore | None = None
         self._retriever: HybridRetriever | None = None
@@ -71,6 +76,43 @@ class RagService:
         """Whether the index has the slots/ranges used by the auto filters."""
         version = self.metadata_version()
         return version is not None and version >= METADATA_VERSION
+
+    def _index_fingerprint(self) -> str:
+        """Fingerprint the manifest so a rebuild invalidates cached answers."""
+        path = self.index_dir / "manifest.json"
+        try:
+            stat = path.stat()
+            content = path.read_text(encoding="utf-8")
+        except OSError:
+            return "no-manifest"
+        return stable_key(content, stat.st_mtime_ns, self.collection)
+
+    def _answer_cache_key(
+        self,
+        question: str,
+        *,
+        k: int | None,
+        where: dict[str, Any] | None,
+        active_only: bool,
+        contains: dict[str, str] | None,
+        contains_any: dict[str, list[str]] | None,
+        auto_filter: bool | None,
+        filter_fallback: bool | None,
+    ) -> str:
+        return stable_key(
+            "answer",
+            " ".join(question.strip().lower().split()),
+            k,
+            where,
+            active_only,
+            contains,
+            contains_any,
+            auto_filter,
+            filter_fallback,
+            self.embedding_model,
+            self.llm_model,
+            self._index_fingerprint(),
+        )
 
     # Lazy components --------------------------------------------------------
 
@@ -219,8 +261,49 @@ class RagService:
         contains_any: dict[str, list[str]] | None = None,
         auto_filter: bool | None = None,
         filter_fallback: bool | None = None,
+        use_cache: bool | None = None,
     ) -> RagAnswer:
-        """Retrieve evidence and generate a grounded, cited answer."""
+        """Retrieve evidence and generate a grounded, cited answer.
+
+        With ``RAG_ANSWER_CACHE_ENABLED=1`` a repeated normalized question with
+        the same filters, models and index manifest is served from disk without
+        touching Chroma, BM25 or the provider.  The cache is off by default
+        because stale answers are more surprising than one extra request.
+        """
+        enabled = (
+            config.answer_cache_enabled() if use_cache is None else use_cache
+        )
+        cache = (
+            JsonFileCache(
+                "rag_answers",
+                enabled=enabled,
+                ttl_days=config.answer_cache_ttl_days(),
+            )
+            if enabled
+            else None
+        )
+        cache_key = self._answer_cache_key(
+            question,
+            k=k,
+            where=where,
+            active_only=active_only,
+            contains=contains,
+            contains_any=contains_any,
+            auto_filter=auto_filter,
+            filter_fallback=filter_fallback,
+        )
+        if cache is not None:
+            cached = cache.get(cache_key)
+            if isinstance(cached, dict):
+                try:
+                    answer = RagAnswer.model_validate(cached)
+                except (TypeError, ValueError) as exc:
+                    log.warning("Ignoring invalid answer cache entry: %s", exc)
+                else:
+                    answer.usage = {**answer.usage, "cache_hit": True}
+                    log.info("Answer cache hit for %r", question[:120])
+                    return answer
+
         hits, plan = self.search_with_filters(
             question,
             k=k,
@@ -235,7 +318,7 @@ class RagService:
         # The answer should mention each opportunity once, with its best chunk.
         hits = _unique_by_opportunity(hits)
         answer, model, usage = generate(question, hits, model=self.llm_model)
-        return RagAnswer(
+        result = RagAnswer(
             question=question,
             answer=answer,
             citations=_citations(hits),
@@ -245,6 +328,12 @@ class RagService:
             usage=usage,
             filters=plan.to_dict(),
         )
+        # Do not cache a configured model's failed/extractive fallback: the next
+        # call should retry the provider.  A deterministic answer (no model) is
+        # safe to cache.
+        if cache is not None and (not self.llm_model or result.model):
+            cache.set(cache_key, result.model_dump(mode="json"))
+        return result
 
     def stats(self) -> dict[str, Any]:
         """Return index health information (used by the CLI and the UI)."""

@@ -112,6 +112,8 @@ class Usage(BaseModel):
     calls: int = 0
     tokens: int = 0
     models: dict[str, int] = Field(default_factory=dict)
+    # Number of LLM steps served from the local content cache (no request).
+    cache_hits: int = 0
 
 
 # Main state -----------------------------------------------------------------

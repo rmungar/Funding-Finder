@@ -218,8 +218,38 @@ def use_rrf() -> bool:
 
 
 def llm_model() -> str:
-    """LiteLLM model id.  Empty means deterministic extractive answers."""
+    """LiteLLM model id shared by every LLM step.
+
+    Empty means every step uses its deterministic fallback.
+    """
     return _str("RAG_LLM_MODEL", "")
+
+
+def _stage_model(name: str) -> str:
+    """Read a per-stage model id, falling back to ``RAG_LLM_MODEL``.
+
+    An explicit empty value (for example ``RAG_MATCHING_MODEL=``) disables the
+    LLM for that stage only, while an unset variable inherits the shared model.
+    """
+    value = os.getenv(name)
+    if value is None:
+        return llm_model()
+    return value.strip()
+
+
+def extraction_model() -> str:
+    """Model used by ``agent/extraction.py`` (``RAG_EXTRACTION_MODEL``)."""
+    return _stage_model("RAG_EXTRACTION_MODEL")
+
+
+def matching_model() -> str:
+    """Model used by ``agent/matching.py`` (``RAG_MATCHING_MODEL``)."""
+    return _stage_model("RAG_MATCHING_MODEL")
+
+
+def answer_model() -> str:
+    """Model used to write the final RAG answer (``RAG_ANSWER_MODEL``)."""
+    return _stage_model("RAG_ANSWER_MODEL")
 
 
 def llm_api_base() -> str:
@@ -254,3 +284,61 @@ def agent_enabled() -> bool:
 
 def agent_result_limit() -> int:
     return _int("RAG_AGENT_RESULT_LIMIT", 10)
+
+
+def agent_generate_answer() -> bool:
+    """Whether the agent asks the LLM for the extra "Respuesta RAG" section.
+
+    The per-opportunity checklist already contains the useful information, so
+    disabling this saves one chat request per run.  Enabled by default to keep
+    the historical report format.
+    """
+    return _bool("RAG_AGENT_GENERATE_ANSWER", True)
+
+
+def agent_batch_matching() -> bool:
+    """Match every opportunity in one request instead of one request each.
+
+    The batch is split by ``agent_matching_batch_max_criteria`` so a large
+    shortlist cannot exceed the model context window.
+    """
+    return _bool("RAG_AGENT_BATCH_MATCHING", True)
+
+
+def agent_matching_batch_max_criteria() -> int:
+    return max(1, _int("RAG_AGENT_MATCHING_BATCH_MAX_CRITERIA", 80))
+
+
+# Caching -------------------------------------------------------------------
+
+
+def cache_enabled() -> bool:
+    """Cache extraction and matching results on disk (``data/cache/rag``)."""
+    return _bool("RAG_CACHE_ENABLED", True)
+
+
+def content_cache_dir() -> Path:
+    """Root directory for the optional content caches.
+
+    Distinct from :func:`cache_dir`, which is where the downloaded parquet is
+    kept (``RAG_CACHE_DIR`` / ``data/rag_cache``).
+    """
+    raw = os.getenv(
+        "RAG_CONTENT_CACHE_DIR", str(ROOT / "data" / "cache" / "rag")
+    )
+    return Path(raw).expanduser().resolve()
+
+
+def query_embedding_cache_size() -> int:
+    """How many query embeddings an in-memory ``HybridRetriever`` keeps."""
+    return max(1, _int("RAG_EMBEDDING_CACHE_SIZE", 32))
+
+
+def answer_cache_enabled() -> bool:
+    """Cache complete ``ask`` answers by normalized question and index state."""
+    return _bool("RAG_ANSWER_CACHE_ENABLED", False)
+
+
+def answer_cache_ttl_days() -> int:
+    """Age limit for cached answers; ``0`` disables expiration."""
+    return max(0, _int("RAG_ANSWER_CACHE_TTL_DAYS", 7))

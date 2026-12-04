@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 import re
 import unicodedata
+from collections import OrderedDict
 from datetime import date
 from typing import Any, Sequence
 
@@ -127,6 +128,12 @@ class HybridRetriever:
         self._corpus_ids: list[str] = []
         self._corpus_texts: list[str] = []
         self._corpus_meta: list[dict[str, Any]] = []
+        # Query embeddings are reused across filter relaxations and repeated
+        # searches.  With a remote backend this avoids one HTTP request per
+        # attempt; with the local model it skips a redundant forward pass.
+        self._query_cache: OrderedDict[str, Any] = OrderedDict()
+        self._query_cache_size = config.query_embedding_cache_size()
+        self.query_cache_hits = 0
 
     # Index ------------------------------------------------------------------
 
@@ -153,6 +160,11 @@ class HybridRetriever:
         self._corpus_ids = []
         self._corpus_texts = []
         self._corpus_meta = []
+
+    def clear_query_cache(self) -> None:
+        """Forget cached query embeddings (for example after a model swap)."""
+        self._query_cache.clear()
+        self.query_cache_hits = 0
 
     # Search -----------------------------------------------------------------
 
@@ -215,13 +227,33 @@ class HybridRetriever:
         hits = self._fuse(vector_hits, keyword_hits)
         return hits[:k]
 
+    def _query_embedding(self, query: str) -> Any:
+        """Return a cached query embedding, computing it at most once.
+
+        The cache key includes the optional Qwen instruction so changing
+        ``RAG_QUERY_INSTRUCTION`` cannot reuse vectors built with another
+        prefix.  It is an in-memory LRU: no vectors are persisted.
+        """
+        key = f"{config.query_instruction()}\x00{query}"
+        cached = self._query_cache.get(key)
+        if cached is not None:
+            self.query_cache_hits += 1
+            self._query_cache.move_to_end(key)
+            return cached
+
+        embedding = self.embedder.encode_query(query)
+        self._query_cache[key] = embedding
+        if len(self._query_cache) > self._query_cache_size:
+            self._query_cache.popitem(last=False)
+        return embedding
+
     def _vector_search(
         self,
         query: str,
         candidate_k: int,
         where: dict[str, Any],
     ) -> list[dict[str, Any]]:
-        embedding = self.embedder.encode_query(query)
+        embedding = self._query_embedding(query)
         return self.store.query(
             embedding, n_results=candidate_k, where=where or None
         )

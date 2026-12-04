@@ -259,7 +259,7 @@ def retrieve_step(state: RunState) -> RunState:
             state.user_input,
             limit=limit,
             service=service,
-            llm_model=rag_config.llm_model() or None,
+            llm_model=rag_config.extraction_model() or None,
             usage=state.usage,
         )
         state.data_mode = "rag"
@@ -273,13 +273,19 @@ def retrieve_step(state: RunState) -> RunState:
             ),
             None,
         )
-        try:
-            state.rag_answer = answer_for_profile(
-                state.user_input, limit=limit, service=service
-            )
-        except Exception as exc:  # noqa: BLE001 - the shortlist is still useful
-            state.rag_error = f"answer: {exc}"
-            logger.warning("RAG answer failed: %s", exc)
+        if rag_config.agent_generate_answer():
+            try:
+                state.rag_answer = answer_for_profile(
+                    state.user_input, limit=limit, service=service
+                )
+            except Exception as exc:  # noqa: BLE001 - shortlist still useful
+                state.rag_error = f"answer: {exc}"
+                logger.warning("RAG answer failed: %s", exc)
+        else:
+            # The per-opportunity checklist already carries the extracted
+            # requirements; skipping the extra answer saves one chat call and
+            # one query embedding per run.
+            logger.info("RAG answer disabled by RAG_AGENT_GENERATE_ANSWER=0")
     except Exception as exc:  # noqa: BLE001 - fall back to the skeleton
         state.items = []
         state.data_mode = "none" if state.strict_rag else "mock"
@@ -348,11 +354,11 @@ def matching_step(state: RunState) -> RunState:
         from src.rag import config as rag_config
 
         from .extraction import ExtractedCriterion, ExtractedRequirements
-        from .matching import match_criteria
+        from .matching import match_many
 
         try:
-            for opportunity in state.items:
-                requirements = ExtractedRequirements(
+            requirements_by_id = {
+                opportunity.id: ExtractedRequirements(
                     criteria=[
                         ExtractedCriterion(
                             id=criterion.id,
@@ -369,12 +375,17 @@ def matching_step(state: RunState) -> RunState:
                     amount=opportunity.amount,
                     source_url=opportunity.url,
                 )
-                matches = match_criteria(
-                    state.user_input,
-                    requirements,
-                    llm_model=rag_config.llm_model() or None,
-                    usage=state.usage,
-                )
+                for opportunity in state.items
+            }
+            matches_by_id = match_many(
+                state.user_input,
+                requirements_by_id,
+                llm_model=rag_config.matching_model() or None,
+                usage=state.usage,
+                batch=rag_config.agent_batch_matching(),
+            )
+            for opportunity in state.items:
+                matches = matches_by_id.get(opportunity.id, [])
                 by_id = {match.criterion_id: match for match in matches}
                 for criterion in opportunity.criteria:
                     match = by_id.get(criterion.id)

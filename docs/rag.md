@@ -290,6 +290,106 @@ If the model is empty, unreachable or keeps returning invalid JSON, both steps
 fall back to conservative deterministic rules. A failed extraction never stops
 the pipeline.
 
+## Cost control: caches, batch matching and per-stage models
+
+Retrieval is already local: Chroma, BM25, RRF, exact filters and the report do
+not call a provider. These changes reduce the **LLM bill** of the agent without
+relaxing the safety rules. All caches are local files under
+`data/cache/rag/` (ignored by git) and never send anything over the network.
+
+### 1. Per-stage model selection
+
+`RAG_LLM_MODEL` is still the shared default, but each step can now use a
+different LiteLLM id:
+
+```dotenv
+RAG_LLM_MODEL=openrouter/particle-ai/particle-1:free
+RAG_EXTRACTION_MODEL=openrouter/openai/gpt-4o-mini
+RAG_MATCHING_MODEL=openrouter/openai/gpt-4o-mini
+RAG_ANSWER_MODEL=            # empty: deterministic extractive answer
+```
+
+An unset variable inherits `RAG_LLM_MODEL`. An **explicit empty value** disables
+the LLM only for that stage, so you can keep the model for extraction and use
+deterministic matching, or the other way around.
+
+### 2. Query embedding cache
+
+`HybridRetriever` keeps the last `RAG_EMBEDDING_CACHE_SIZE` (default 32) query
+embeddings in memory, keyed by the query and `RAG_QUERY_INSTRUCTION`. When a
+strict filter plan returns nothing, the service retries with relaxed filters;
+all attempts now reuse the same vector instead of calling `encode_query` again.
+With remote embeddings this removes 1–2 requests per relaxed search. The cache
+is per process and disappears when the process ends.
+
+### 3. Extraction and matching cache
+
+Every opportunity is cached by a content hash that includes:
+
+* the opportunity metadata (id, title, organisation, documents, URL, dates);
+* the retrieved chunk text and its stable metadata;
+* the model id (or `deterministic`);
+* a cache-schema version (`EXTRACTION_CACHE_VERSION` /
+  `MATCHING_CACHE_VERSION`).
+
+A repeated run against the same weekly corpus therefore makes **zero extraction
+and matching requests**. The key changes automatically when the call text, the
+profile, the model or the prompt version changes, so a weekly re-ingestion does
+not reuse stale results. Failed LLM calls are deliberately **not cached**: the
+next run retries the provider. Delete `data/cache/rag/` (or the directory in
+`RAG_CONTENT_CACHE_DIR`) to start cold.
+
+`agent.state.Usage` counts these local hits in `usage.cache_hits`, and the
+headless CLI prints a `cache_hits` line.
+
+### 4. One matching request per shortlist
+
+With `RAG_AGENT_BATCH_MATCHING=1` (default) all opportunities go to the model in
+**one** JSON request instead of one request per opportunity. Criterion ids are
+prefixed as `<opportunity_id>::<criterion_id>` so the answer is mapped back
+unambiguously. The batch is split every
+`RAG_AGENT_MATCHING_BATCH_MAX_CRITERIA` criteria (default 80) to respect the
+context window. Cache hits are resolved first, so only the uncached
+opportunities are sent. If the batch fails, the matcher falls back to the
+deterministic rules for that chunk and does not cache the failed result.
+
+### 5. Optional answer cache
+
+`RAG_ANSWER_CACHE_ENABLED=1` caches complete `ask` answers (answer, citations,
+hits, filters and usage) for `RAG_ANSWER_CACHE_TTL_DAYS` days (default 7). The
+key includes the normalized question, `k`, every filter argument, the embedding
+and answer models, and a fingerprint of `manifest.json`, so rebuilding or
+replacing the index invalidates it. A cache hit marks `usage.cache_hit=true` and
+does not touch Chroma, BM25 or the provider. It is off by default because a
+stale answer is more surprising than one extra request; enable it for demos or
+FAQ-style usage (this repository's `.env` enables it; set it to `0` if you
+prefer always-fresh answers).
+
+### 6. Skip the extra RAG answer
+
+The per-opportunity checklist already contains the extracted requirements,
+deadlines, amounts and links. Setting `RAG_AGENT_GENERATE_ANSWER=0` skips the
+extra "Respuesta RAG" section (one chat request and one query embedding per
+run). The report simply omits that section; extraction, matching and the
+checklist are unchanged.
+
+### Request budget
+
+Let `N = RAG_AGENT_RESULT_LIMIT` (default 10). "Cold" means no content cache;
+"warm" means the extraction and matching entries already exist.
+
+| Configuration | Chat requests (cold) | Chat requests (warm) | Query embeddings |
+|---|---|---|---|
+| Batch matching + answer (current) | `N + 2` = 12 (1–2 matching requests if the shortlist exceeds 80 criteria) | 1 | 1 per run |
+| Same + `RAG_AGENT_GENERATE_ANSWER=0` | `N + 1` = 11 | **0** | 1 |
+| Same + `RAG_AGENT_RESULT_LIMIT=5` | 7 | 1 | 1 |
+| Batch off (old behaviour) | `2N + 1` = 21 | 1 | 1 |
+| Repeated question with answer cache | 0 | **0** | 0 (on cache hit) |
+| No LLM (`RAG_LLM_MODEL=`) | **0** | **0** | 1 (0 with local embeddings) |
+
+The embedding column counts the query vector used for retrieval; the extraction
+and matching steps never embed. With the local embedding backend (`RAG_EMBEDDING_BACKEND=local`) this column is always zero for OpenRouter.
+
 ## How requirements are extracted and matched
 
 Extraction works per opportunity, never per isolated chunk: the retrieved
@@ -343,9 +443,14 @@ create `.env` to override. The most important groups are the corpus and index
 chunking (`RAG_EMBEDDING_BACKEND`, `RAG_EMBEDDING_MODEL`,
 `RAG_EMBEDDING_API_KEY`, `RAG_EMBEDDING_BATCH_SIZE`, `RAG_MAX_TOKENS`,
 `RAG_CHUNK_OVERLAP`), retrieval (`RAG_TOP_K`, `RAG_CANDIDATE_K`, `RAG_USE_RRF`,
-`RAG_RRF_K`), generation and LLM (`RAG_LLM_MODEL`, `RAG_LLM_API_BASE`,
-`RAG_LLM_API_KEY` or `OPENROUTER_API_KEY`) and agent integration
-(`RAG_AGENT_ENABLED`, `RAG_AGENT_RESULT_LIMIT`).
+`RAG_RRF_K`), generation and LLM (`RAG_LLM_MODEL`, `RAG_EXTRACTION_MODEL`,
+`RAG_MATCHING_MODEL`, `RAG_ANSWER_MODEL`, `RAG_LLM_API_BASE`,
+`RAG_LLM_API_KEY` or `OPENROUTER_API_KEY`), agent integration
+(`RAG_AGENT_ENABLED`, `RAG_AGENT_RESULT_LIMIT`,
+`RAG_AGENT_GENERATE_ANSWER`, `RAG_AGENT_BATCH_MATCHING`,
+`RAG_AGENT_MATCHING_BATCH_MAX_CRITERIA`) and local caching
+(`RAG_CACHE_ENABLED`, `RAG_CONTENT_CACHE_DIR`, `RAG_EMBEDDING_CACHE_SIZE`,
+`RAG_ANSWER_CACHE_ENABLED`, `RAG_ANSWER_CACHE_TTL_DAYS`).
 
 ## Known limitations
 
@@ -367,7 +472,9 @@ retrieve -> extract -> matching -> checkpoint_1 -> draft -> export
 
 * `retrieve` turns the best hits into the existing `Opportunity` model
   (`agent/rag_bridge.py`), groups chunks per opportunity, extracts structured
-  requirements and stores a grounded answer in `state.rag_answer`.
+  requirements and (unless `RAG_AGENT_GENERATE_ANSWER=0`) stores a grounded
+  answer in `state.rag_answer`. Extraction uses `RAG_EXTRACTION_MODEL` and the
+  content cache, so a repeated run is free.
 * If retrieval fails, the run logs the reason in `state.rag_error` and falls
   back to the synthetic walking-skeleton data. With `--strict-rag` it stops
   with `status="error"` instead, so a broken index never looks like a demo.
@@ -377,7 +484,8 @@ retrieve -> extract -> matching -> checkpoint_1 -> draft -> export
   `met` only with explicit evidence and profile support, `not_met` only on an
   explicit contradiction (for example a France-only call with a Valencia
   profile), and `unclear` everywhere else. Every verdict keeps its evidence
-  and source URL.
+  and source URL. It uses `RAG_MATCHING_MODEL`, the content cache and, by
+  default, one batched request for the whole shortlist.
 * The exported Markdown report gets a "Respuesta RAG" section, a "Real data"
   notice and a **Data quality** block with RAG, extraction, matching and index
   status plus any freshness warning.
@@ -461,7 +569,10 @@ invalid JSON, repair retry, fallback), matching (all three verdicts, missing
 profile data, unsupported `met` downgrade), the pipeline in RAG mode (statuses,
 report quality block, empty index, `strict_rag`, stale index) and the
 `RagService` contract (`stats`, staleness, `doctor`, `search`, `ask`) with a
-fake store and retriever. None of these tests need a model, network or API key.
+fake store and retriever. `tests/test_rag_optimizations.py` adds the query
+embedding cache, extraction/matching cache, one-request batch matching, answer
+cache and per-stage model configuration. None of these tests need a model,
+network or API key.
 
 ## Troubleshooting
 
@@ -478,3 +589,5 @@ fake store and retriever. None of these tests need a model, network or API key.
 | `manifest model ... differs` | The embedding model changed; run `ingest --rebuild`. |
 | OpenRouter returns `No auth credentials found` | Set `OPENROUTER_API_KEY` (or `RAG_LLM_API_KEY`) in `.env`. |
 | OpenRouter returns `model not found` | Use the `openrouter/<vendor>/<model>` id from openrouter.ai/models. |
+| Extraction/matching results look stale | The cache is content-addressed; delete `data/cache/rag/` or bump the version constant after changing the prompt/rules. |
+| A repeated question returns an old answer | `RAG_ANSWER_CACHE_ENABLED=1`; lower `RAG_ANSWER_CACHE_TTL_DAYS`, delete `data/cache/rag/rag_answers`, or set it to `0`. |
