@@ -138,3 +138,20 @@ def test_legacy_index_disables_automatic_filters(tmp_path, sample_hits):
     assert hits
     answer = service.ask("ayudas de IA en Valencia", k=2)
     assert answer.filters["where"] is None
+
+def test_get_service_key_tracks_the_answer_model(tmp_path, monkeypatch):
+    from src.rag.service import clear_service_cache, get_service
+
+    monkeypatch.setenv("RAG_LLM_MODEL", "")
+    monkeypatch.setenv("RAG_ANSWER_MODEL", "test/answer-a")
+    clear_service_cache()
+    try:
+        first = get_service(index_dir=tmp_path)
+        assert get_service(index_dir=tmp_path) is first
+
+        monkeypatch.setenv("RAG_ANSWER_MODEL", "test/answer-b")
+        second = get_service(index_dir=tmp_path)
+        assert second is not first
+        assert second.llm_model == "test/answer-b"
+    finally:
+        clear_service_cache()

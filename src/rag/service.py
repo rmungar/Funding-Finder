@@ -560,7 +560,7 @@ def get_service(
         collection or config.collection_name(),
         config.embedding_backend(),
         embedding_model or config.embedding_model(),
-        llm_model if llm_model is not None else config.llm_model(),
+        llm_model if llm_model is not None else config.answer_model(),
     )
     service = _SHARED.get(key)
     if service is None:

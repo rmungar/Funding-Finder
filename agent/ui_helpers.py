@@ -515,7 +515,8 @@ def data_quality_markdown(state: RunState) -> str:
         f"- **Extracción:** `{state.extraction_status}` · "
         f"**Matching:** `{state.matching_status}`",
         f"- **Llamadas al modelo:** {state.usage.calls} "
-        f"({state.usage.tokens} tokens)",
+        f"({state.usage.tokens} tokens) · "
+        f"**aciertos de caché:** {state.usage.cache_hits}",
     ]
     if state.rag_error:
         rows.append(f"- **Aviso RAG:** {state.rag_error}")

@@ -55,6 +55,13 @@ correct order (a failed parse leaves the state byte-identical).
 pipeline uses it, so the SentenceTransformer and the BM25 corpus load once, not
 on every click. `RAG_SERVICE_CACHE=0` disables it (tests, or after a re-ingest).
 
+Extraction and matching results are cached on disk under `data/cache/rag/`
+(ignored by git), so a repeated run over the same corpus makes no extraction or
+matching requests. Query embeddings stay in memory, and the whole shortlist is
+matched in one request (`RAG_AGENT_BATCH_MATCHING=1`). Complete answers are not
+cached by default (`RAG_ANSWER_CACHE_ENABLED=0`); enable that only for repeated
+FAQ-style demos. The report shows local cache hits next to the model calls.
+
 ## The index at runtime
 
 `src/rag/index_loader.py` runs before the first search and on page load:
@@ -161,7 +168,7 @@ The Space pins `sdk_version: 5.50.0` and `python_version: "3.12"`.
 ## Tests
 
 ```bash
-pytest -q                          # 68 tests, no model and no network
+pytest -q                          # 75 tests, no model and no network
 python scripts/rag_eval.py --unit-only
 python scripts/rag_smoke_test.py --unit-only
 ```
