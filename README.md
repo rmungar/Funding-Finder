@@ -231,6 +231,14 @@ Free-tier requests are shared: ~50/day for the whole RAG (one full ingest is
 ~31), 1,000/day after a $10 top-up. If the answer model is rate-limited, `ask`
 returns the grounded extractive answer instead of failing.
 
+The agent now optimises its LLM usage locally: query embeddings are reused
+across filter relaxations, extraction and matching are cached per opportunity
+in `data/cache/rag/`, and the whole shortlist is matched in one batched request
+(`RAG_AGENT_BATCH_MATCHING=1`). `RAG_AGENT_GENERATE_ANSWER=0` removes the
+redundant "Respuesta RAG" section, and `RAG_ANSWER_CACHE_ENABLED=1` caches
+complete answers. A warm run costs **0 chat requests** (or 1 if the extra answer
+is enabled). See [*Cost control*](docs/rag.md#cost-control-caches-batch-matching-and-per-stage-models).
+
 Setting `RAG_AGENT_ENABLED=1` makes the agent pipeline start with a `retrieve` step and
 use real opportunities instead of the synthetic ones. The pipeline then
 extracts structured requirements from each call and compares them with the
@@ -265,13 +273,14 @@ src/rag/
   retriever.py      # vector + BM25 hybrid search
   generator.py      # LiteLLM prompt and extractive fallback
   service.py        # RagService.search() / RagService.ask()
+  cache.py          # atomic local JSON cache (extraction/matching/answers)
   ingest.py         # ingest pipeline
   cli.py            # python -m src.rag.cli
 data/
   runs/             # run JSON + Markdown exports (ignored by git)
   rag_index/        # Chroma index + manifest (ignored by git)
   rag_cache/        # Hugging Face parquet cache (ignored by git)
-  cache/            # model/search cache for later (ignored by git)
+  cache/rag/        # extraction/matching/answer cache (ignored by git)
   demo_runs/        # cached runs for judge demo mode (later)
 docs/
   ai_log.md         # AI tools and models used while building
@@ -287,6 +296,7 @@ tests/
   test_matching.py    # met / unclear / not_met and safety guards
   test_pipeline_rag.py# RAG pipeline, empty index, strict mode, staleness
   test_rag_service.py # stats / doctor / search / ask contract
+  test_rag_optimizations.py # query/content cache, batch matching, answer cache
 .github/workflows/rag.yml  # model-free smoke + eval + pytest
 requirements.txt
 ```

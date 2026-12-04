@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import re
 import sys
 import unicodedata
@@ -272,7 +273,7 @@ def evaluate_extraction(fixtures: dict[str, Any], report: Report) -> None:
     }
     with patch("agent.extraction.call_model_json", return_value=llm_payload):
         llm_requirements = extract_requirements(
-            opportunity, [hit], llm_model="test/model"
+            opportunity, [hit], llm_model="test/model", use_cache=False
         )
     report.add(
         "LLM extraction: validated JSON",
@@ -375,7 +376,10 @@ def evaluate_matching(fixtures: dict[str, Any], report: Report) -> None:
         ),
     ]
     requirements = ExtractedRequirements(criteria=criteria, source_url="https://example.org/fx-1")
-    matches = {match.criterion_id: match for match in match_criteria(profile, requirements)}
+    matches = {
+        match.criterion_id: match
+        for match in match_criteria(profile, requirements, use_cache=False)
+    }
     expected = {"c1": "met", "c2": "not_met", "c3": "met", "c4": "met", "c5": "unclear"}
     actual = {key: matches[key].verdict for key in expected}
     report.add(
@@ -399,9 +403,11 @@ def evaluate_matching(fixtures: dict[str, Any], report: Report) -> None:
             }
         ]
     }
+    # ``use_cache=False`` keeps this evaluation hermetic: a cached entry from a
+    # previous run must never stand in for the mocked payload being tested.
     with patch("agent.matching.call_model_json", return_value=llm_payload):
         llm_matches = match_criteria(
-            profile, requirements, llm_model="test/model"
+            profile, requirements, llm_model="test/model", use_cache=False
         )
     report.add(
         "LLM matching: JSON + missing criteria filled",
@@ -423,7 +429,9 @@ def evaluate_matching(fixtures: dict[str, Any], report: Report) -> None:
         ]
     }
     with patch("agent.matching.call_model_json", return_value=bad_payload):
-        guarded = match_criteria(profile, requirements, llm_model="test/model")
+        guarded = match_criteria(
+            profile, requirements, llm_model="test/model", use_cache=False
+        )
     c1 = next(match for match in guarded if match.criterion_id == "c1")
     report.add(
         "LLM matching: unsupported met downgraded",
@@ -570,6 +578,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--min-recall", type=float, default=0.75)
     parser.add_argument("--min-mrr", type=float, default=0.5)
     args = parser.parse_args(argv)
+
+    # The evaluation must be hermetic: a content/answer cache left by a real
+    # run (or a previous evaluation) could stand in for the mocked payloads,
+    # and a configured model would turn the "extractive answer" check into a
+    # real network call.
+    os.environ["RAG_CACHE_ENABLED"] = "0"
+    os.environ["RAG_ANSWER_CACHE_ENABLED"] = "0"
+    os.environ["RAG_LLM_MODEL"] = ""
+    os.environ["RAG_EXTRACTION_MODEL"] = ""
+    os.environ["RAG_MATCHING_MODEL"] = ""
+    os.environ["RAG_ANSWER_MODEL"] = ""
 
     fixtures = json.loads(FIXTURES.read_text(encoding="utf-8"))
     report = Report()

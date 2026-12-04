@@ -22,12 +22,18 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from src.rag import config as rag_config
+from src.rag.cache import JsonFileCache, stable_key
+
 from .extraction import ExtractedCriterion, ExtractedRequirements
 from .llm import LLMError, call_model_json
 from .prompts import MATCHING_INSTRUCTIONS, MATCHING_SYSTEM_PROMPT
 from .state import Usage, Verdict
 
 log = logging.getLogger("agent.matching")
+
+# Bump when the matching prompt or the deterministic rules change.
+MATCHING_CACHE_VERSION = 1
 
 
 class CriterionMatch(BaseModel):
@@ -38,6 +44,7 @@ class CriterionMatch(BaseModel):
     reason: str = ""
     evidence: str | None = None
     confidence: float = 0.0
+    cached: bool = Field(default=False, exclude=True)
 
 
 class _MatchingPayload(BaseModel):
@@ -481,6 +488,149 @@ def _guard_llm_matches(
     return result
 
 
+# Cache ----------------------------------------------------------------------
+
+
+def _cache_key(
+    profile: dict[str, Any],
+    requirements: ExtractedRequirements,
+    llm_model: str | None,
+) -> str:
+    return stable_key(
+        "matching",
+        MATCHING_CACHE_VERSION,
+        llm_model or "deterministic",
+        profile,
+        requirements.model_dump(mode="json"),
+    )
+
+
+def _load_cached(
+    cache: JsonFileCache | None,
+    key: str,
+    usage: Usage | None,
+) -> list[CriterionMatch] | None:
+    if cache is None:
+        return None
+    payload = cache.get(key)
+    if not isinstance(payload, list):
+        return None
+    try:
+        matches = [CriterionMatch.model_validate(item) for item in payload]
+    except (TypeError, ValueError) as exc:
+        log.warning("Ignoring invalid matching cache entry: %s", exc)
+        return None
+    for match in matches:
+        match.cached = True
+    if usage is not None:
+        usage.cache_hits += 1
+    return matches
+
+
+def _store_cached(
+    cache: JsonFileCache | None,
+    key: str,
+    matches: list[CriterionMatch],
+) -> None:
+    if cache is None:
+        return
+    cache.set(key, [match.model_dump(mode="json") for match in matches])
+
+
+# Batch matching -------------------------------------------------------------
+
+
+def _batch_id(opportunity_id: str, criterion_id: str) -> str:
+    return f"{opportunity_id}::{criterion_id}"
+
+
+def _split_batch_id(value: str) -> tuple[str, str]:
+    opportunity_id, _, criterion_id = value.partition("::")
+    if not criterion_id:
+        return "", value
+    return opportunity_id, criterion_id
+
+
+def _llm_match_batch(
+    profile: dict[str, Any],
+    requirements_by_opportunity: dict[str, ExtractedRequirements],
+    *,
+    llm_model: str,
+    usage: Usage | None,
+) -> dict[str, list[CriterionMatch]]:
+    """Match many opportunities in one request, using prefixed criterion ids.
+
+    Criterion ids restart at ``c1`` for every opportunity, so the prompt uses
+    ``<opportunity_id>::<criterion_id>`` and the answer is split back.
+    """
+    criteria: list[dict[str, Any]] = []
+    for opportunity_id, requirements in requirements_by_opportunity.items():
+        for criterion in requirements.criteria:
+            item = criterion.model_dump(mode="json")
+            item["criterion_id"] = _batch_id(opportunity_id, criterion.id)
+            item.pop("id", None)
+            criteria.append(item)
+
+    prompt = (
+        f"{MATCHING_INSTRUCTIONS}\n\n"
+        "Cada criterio trae un ``criterion_id`` compuesto "
+        "``<opportunity_id>::<criterion_id>``. Devuelve ese mismo valor en "
+        "``criterion_id``.\n\n"
+        f"PERFIL:\n{json.dumps(profile, ensure_ascii=False, indent=2, default=str)}\n\n"
+        f"CRITERIOS:\n{json.dumps(criteria, ensure_ascii=False, indent=2)}"
+    )
+    payload = call_model_json(
+        prompt,
+        system=MATCHING_SYSTEM_PROMPT,
+        response_model=_MatchingPayload,
+        model=llm_model,
+        usage=usage,
+    )
+    parsed = _MatchingPayload.model_validate(payload)
+
+    grouped: dict[str, list[CriterionMatch]] = {
+        opportunity_id: [] for opportunity_id in requirements_by_opportunity
+    }
+    for match in parsed.matches:
+        opportunity_id, criterion_id = _split_batch_id(match.criterion_id)
+        if opportunity_id not in grouped:
+            continue
+        grouped[opportunity_id].append(
+            match.model_copy(update={"criterion_id": criterion_id})
+        )
+
+    # Apply the same guardrails as the single-opportunity path: a missing
+    # criterion is filled deterministically and an unsupported ``met`` is
+    # downgraded to ``unclear``.
+    return {
+        opportunity_id: _guard_llm_matches(
+            profile, requirements, grouped[opportunity_id]
+        )
+        for opportunity_id, requirements in requirements_by_opportunity.items()
+    }
+
+
+def _chunk_batch(
+    requirements: dict[str, ExtractedRequirements],
+    max_criteria: int,
+) -> list[dict[str, ExtractedRequirements]]:
+    """Split a batch so one prompt never exceeds ``max_criteria`` criteria."""
+    chunks: list[dict[str, ExtractedRequirements]] = []
+    current: dict[str, ExtractedRequirements] = {}
+    current_size = 0
+    for opportunity_id, requirement in requirements.items():
+        size = len(requirement.criteria)
+        if current and current_size + size > max_criteria:
+            chunks.append(current)
+            current = {}
+            current_size = 0
+        current[opportunity_id] = requirement
+        current_size += size
+    if current:
+        chunks.append(current)
+    return chunks
+
+
 # Public API -----------------------------------------------------------------
 
 
@@ -490,19 +640,127 @@ def match_criteria(
     *,
     llm_model: str | None = None,
     usage: Usage | None = None,
+    use_cache: bool | None = None,
 ) -> list[CriterionMatch]:
-    """Return one :class:`CriterionMatch` per extracted criterion."""
+    """Return one :class:`CriterionMatch` per extracted criterion.
+
+    Successful results are cached by profile + requirements + model.  A failed
+    LLM call falls back to deterministic rules and is deliberately not cached,
+    so the next run can retry the provider.
+    """
     if not requirements.criteria:
         return []
+
+    enabled = rag_config.cache_enabled() if use_cache is None else use_cache
+    cache = JsonFileCache("agent_matching", enabled=enabled) if enabled else None
+    key = _cache_key(profile, requirements, llm_model)
+
+    cached = _load_cached(cache, key, usage)
+    if cached is not None:
+        log.info("Matching cache hit (%s criteria)", len(cached))
+        return cached
+
     if llm_model:
         try:
             matches = _llm_match(
                 profile, requirements, llm_model=llm_model, usage=usage
             )
             log.info("LLM matched %s criteria", len(matches))
+            _store_cached(cache, key, matches)
             return matches
         except (LLMError, ValueError, TypeError) as exc:
             log.warning(
                 "LLM matching failed (%s); using deterministic matching", exc
             )
-    return [deterministic_match(profile, criterion) for criterion in requirements.criteria]
+            return [
+                deterministic_match(profile, criterion)
+                for criterion in requirements.criteria
+            ]
+
+    matches = [
+        deterministic_match(profile, criterion)
+        for criterion in requirements.criteria
+    ]
+    _store_cached(cache, key, matches)
+    return matches
+
+
+def match_many(
+    profile: dict[str, Any],
+    requirements_by_opportunity: dict[str, ExtractedRequirements],
+    *,
+    llm_model: str | None = None,
+    usage: Usage | None = None,
+    use_cache: bool | None = None,
+    batch: bool | None = None,
+) -> dict[str, list[CriterionMatch]]:
+    """Match several opportunities, optionally in a single LLM request.
+
+    Cache hits are resolved per opportunity first, so a warm cache costs zero
+    requests even when the shortlist changes.  Only the remaining opportunities
+    are sent to the model, split by
+    ``RAG_AGENT_MATCHING_BATCH_MAX_CRITERIA`` to respect the context window.
+    """
+    enabled = rag_config.cache_enabled() if use_cache is None else use_cache
+    use_batch = rag_config.agent_batch_matching() if batch is None else batch
+    cache = JsonFileCache("agent_matching", enabled=enabled) if enabled else None
+
+    results: dict[str, list[CriterionMatch]] = {}
+    pending: dict[str, ExtractedRequirements] = {}
+    for opportunity_id, requirements in requirements_by_opportunity.items():
+        if not requirements.criteria:
+            results[opportunity_id] = []
+            continue
+        key = _cache_key(profile, requirements, llm_model)
+        cached = _load_cached(cache, key, usage)
+        if cached is not None:
+            results[opportunity_id] = cached
+        else:
+            pending[opportunity_id] = requirements
+
+    if not pending:
+        return results
+
+    if not llm_model or not use_batch:
+        for opportunity_id, requirements in pending.items():
+            results[opportunity_id] = match_criteria(
+                profile,
+                requirements,
+                llm_model=llm_model,
+                usage=usage,
+                use_cache=enabled,
+            )
+        return results
+
+    for chunk in _chunk_batch(
+        pending, rag_config.agent_matching_batch_max_criteria()
+    ):
+        try:
+            matched = _llm_match_batch(
+                profile, chunk, llm_model=llm_model, usage=usage
+            )
+        except (LLMError, ValueError, TypeError) as exc:
+            log.warning(
+                "Batch LLM matching failed (%s); using deterministic matching",
+                exc,
+            )
+            matched = {
+                opportunity_id: [
+                    deterministic_match(profile, criterion)
+                    for criterion in requirements.criteria
+                ]
+                for opportunity_id, requirements in chunk.items()
+            }
+            # Deliberately not cached: the retry may succeed next run.
+            results.update(matched)
+            continue
+
+        for opportunity_id, matches in matched.items():
+            results[opportunity_id] = matches
+            _store_cached(
+                cache,
+                _cache_key(profile, chunk[opportunity_id], llm_model),
+                matches,
+            )
+
+    return results

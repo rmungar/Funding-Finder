@@ -57,7 +57,9 @@ def generate(
     model: str | None = None,
 ) -> tuple[str, str | None, dict[str, Any]]:
     """Return ``(answer, model, usage)`` for the question and its evidence."""
-    model = model if model is not None else config.llm_model()
+    # ``RAG_ANSWER_MODEL`` is the stage-specific override; it falls back to
+    # ``RAG_LLM_MODEL`` and an explicit empty value disables generation.
+    model = model if model is not None else config.answer_model()
     if not model:
         return _extractive_answer(hits), None, {}
     if not hits:

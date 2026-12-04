@@ -79,6 +79,8 @@ def _summary(state: RunState) -> None:
     )
     if state.usage.calls:
         print(f"llm_calls:    {state.usage.calls} ({state.usage.tokens} tokens)")
+    if state.usage.cache_hits:
+        print(f"cache_hits:   {state.usage.cache_hits} (steps served locally)")
     if state.rag_error:
         print(f"rag_error:    {state.rag_error}")
     if state.extraction_error:

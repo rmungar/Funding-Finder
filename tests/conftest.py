@@ -67,6 +67,14 @@ class FakeRagService:
         return type("Answer", (), {"answer": self._answer})()
 
 
+@pytest.fixture(autouse=True)
+def _isolate_rag_cache(monkeypatch, tmp_path):
+    """Keep the disk caches and answer cache out of the repository tests."""
+    monkeypatch.setenv("RAG_CACHE_ENABLED", "0")
+    monkeypatch.setenv("RAG_ANSWER_CACHE_ENABLED", "0")
+    monkeypatch.setenv("RAG_CONTENT_CACHE_DIR", str(tmp_path / "rag_cache"))
+
+
 @pytest.fixture
 def sample_hits() -> list[SearchHit]:
     return [
