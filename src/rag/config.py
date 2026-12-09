@@ -274,6 +274,36 @@ def llm_timeout() -> float:
     return _float("RAG_LLM_TIMEOUT", 60.0)
 
 
+def llm_max_retries() -> int:
+    """Provider attempts per model for transient errors (default 3)."""
+    return max(1, _int("RAG_LLM_MAX_RETRIES", 3))
+
+
+def llm_retry_base_seconds() -> float:
+    """Base of the exponential backoff between 429 retries (default 2s)."""
+    return max(0.0, _float("RAG_LLM_RETRY_BASE_SECONDS", 2.0))
+
+
+def llm_circuit_breaker_seconds() -> float:
+    """How long a model stays disabled after exhausting its retries."""
+    return max(0.0, _float("RAG_LLM_CIRCUIT_BREAKER_SECONDS", 60.0))
+
+
+def llm_fallback_models() -> list[str]:
+    """Backup model ids tried after the primary exhausts its retries.
+
+    ``RAG_LLM_FALLBACK_MODEL`` holds one model; ``RAG_LLM_MODELS`` accepts a
+    comma/space separated list (the primary is removed if it appears).
+    """
+    raw = os.getenv("RAG_LLM_FALLBACK_MODEL") or os.getenv("RAG_LLM_MODELS") or ""
+    models: list[str] = []
+    for part in raw.replace(",", " ").split():
+        value = part.strip()
+        if value and value not in models:
+            models.append(value)
+    return models
+
+
 # Agent integration ---------------------------------------------------------
 
 
@@ -284,6 +314,25 @@ def agent_enabled() -> bool:
 
 def agent_result_limit() -> int:
     return _int("RAG_AGENT_RESULT_LIMIT", 10)
+
+
+def agent_include_direct_awards() -> bool:
+    """Include nominal grants / direct awards to one beneficiary (default no)."""
+    return _bool("RAG_AGENT_INCLUDE_DIRECT_AWARDS", False)
+
+
+def agent_min_criteria() -> int:
+    """Minimum extracted criteria for an opportunity to enter the shortlist."""
+    return max(0, _int("RAG_AGENT_MIN_CRITERIA", 1))
+
+
+def agent_allow_relaxed_sector() -> bool:
+    """Whether the agent may drop the sector/beneficiary restriction.
+
+    The default is strict: sector/beneficiary is the last thing to relax and is
+    only dropped when explicitly allowed.
+    """
+    return _bool("RAG_AGENT_ALLOW_RELAXED_SECTOR", False)
 
 
 def agent_generate_answer() -> bool:

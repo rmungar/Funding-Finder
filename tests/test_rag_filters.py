@@ -83,6 +83,21 @@ def test_extract_filters_empty_for_generic_query():
     assert plan.is_empty()
 
 
+def test_relaxations_keep_sector_until_explicitly_allowed():
+    plan = extract_filters("ayudas de IA para pymes en Valencia")
+    strict = plan.relaxations()
+    assert strict[0].relaxed[-1] == "importe/plazo"
+    assert strict[-1].relaxed[-1] == "ubicación"
+    assert all("sectores/beneficiarios" not in item.relaxed for item in strict)
+
+    broader = plan.relaxations(allow_unrelated_sectors=True)
+    assert broader[-1].relaxed[-1] == "sectores/beneficiarios"
+    assert broader[-1].contains_any == {}
+
+    legacy = plan.relaxations(keep_sector=False)
+    assert legacy[-1].relaxed[-1] == "sectores/beneficiarios"
+
+
 def test_normalize_where_wraps_multiple_fields():
     from src.rag.filters import normalize_where
 

@@ -72,6 +72,14 @@ def _summary(state: RunState) -> None:
     print(f"extraction:   {state.extraction_status}")
     print(f"matching:     {state.matching_status}")
     print(f"opportunities:{len(state.items)}")
+    included = sum(1 for item in state.items if item.included)
+    excluded = len(state.items) - included
+    if state.data_mode == "rag":
+        print(f"included:     {included} ({excluded} excluded)")
+    for award in state.excluded_direct_awards:
+        print(f"direct_award: {award.get('title')} — {award.get('reason')}")
+    for relaxed in state.relaxed_filters:
+        print(f"relaxed:      {relaxed}")
     print(
         "criteria:     "
         f"{counts['met']} met / {counts['unclear']} unclear / "
@@ -104,7 +112,15 @@ def _summary(state: RunState) -> None:
 
 def _run(args: argparse.Namespace) -> int:
     profile = _profile(args.profile)
-    state = run_pipeline(new_run(profile, strict_rag=args.strict_rag))
+    state = run_pipeline(
+        new_run(
+            profile,
+            strict_rag=args.strict_rag,
+            include_direct_awards=(
+                True if args.include_direct_awards else None
+            ),
+        )
+    )
     if state.status == "waiting_for_human" and not args.pause:
         state = _confirm_all(state)
     _summary(state)
@@ -115,6 +131,8 @@ def _resume(args: argparse.Namespace) -> int:
     state = RunState.load(args.run_id)
     if args.strict_rag:
         state.strict_rag = True
+    if args.include_direct_awards:
+        state.include_direct_awards = True
     if state.status == "waiting_for_human" and not args.pause:
         state = _confirm_all(state)
     elif state.status == "error":
@@ -169,11 +187,21 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="stop at checkpoint_1 instead of auto-confirming",
     )
+    run_parser.add_argument(
+        "--include-direct-awards",
+        action="store_true",
+        help="include nominal grants/direct awards (excluded by default)",
+    )
 
     resume = sub.add_parser("resume", help="continue a saved run")
     resume.add_argument("run_id")
     resume.add_argument("--strict-rag", action="store_true")
     resume.add_argument("--pause", action="store_true")
+    resume.add_argument(
+        "--include-direct-awards",
+        action="store_true",
+        help="include nominal grants/direct awards (excluded by default)",
+    )
 
     doctor = sub.add_parser("doctor", help="check the RAG index and LLM config")
     doctor.add_argument("--no-probe", action="store_true")

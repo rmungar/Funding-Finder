@@ -6,6 +6,7 @@ from pathlib import Path
 
 from agent.pipeline import CHECKPOINT_1, new_run, run, submit_human_decisions
 from agent.state import HumanDecision
+from src.rag.schema import SearchHit
 
 from .conftest import FakeRagService
 
@@ -109,3 +110,90 @@ def test_stale_index_sets_warning(monkeypatch, tmp_path, profile, sample_hits):
     assert state.index_status == "stale"
     assert state.index_warnings
     assert state.data_mode == "rag"
+
+
+def _hit(opportunity_id: str, title: str, text: str, type_norm: str = ""):
+    return SearchHit(
+        id=f"{opportunity_id}::000",
+        text=text,
+        metadata={
+            "opportunity_id": opportunity_id,
+            "title": title,
+            "organization": "Organismo",
+            "url": f"https://example.org/{opportunity_id}",
+            "opportunity_type_norm": type_norm,
+        },
+    )
+
+
+_REQUIREMENT_TEXT = (
+    "Beneficiarios: PYME Y PERSONAS FÍSICAS QUE DESARROLLAN ACTIVIDAD"
+)
+
+
+def test_direct_award_is_excluded_and_shown_in_quality_section(
+    monkeypatch, tmp_path, profile
+):
+    award = _hit(
+        "bdns:1",
+        "Subvención nominativa a la Universitat Politècnica de València",
+        _REQUIREMENT_TEXT,
+        "concesion directa canonica",
+    )
+    open_call = _hit(
+        "bdns:2",
+        "Ayudas para pymes en Valencia",
+        _REQUIREMENT_TEXT,
+        "concurrencia competitiva",
+    )
+    service = FakeRagService([award, open_call])
+    _configure(monkeypatch, tmp_path, service)
+
+    state = run(new_run(profile))
+
+    assert state.excluded_direct_awards
+    assert [item.id for item in state.items] == ["bdns:2"]
+
+    decisions = [
+        HumanDecision(
+            checkpoint=CHECKPOINT_1,
+            item_id=item.id,
+            action="confirm",
+            rationale="test",
+        )
+        for item in state.items
+    ]
+    state = submit_human_decisions(state, decisions)
+
+    assert state.output["excluded_direct_awards"]
+    markdown = Path(state.output["markdown_path"]).read_text(encoding="utf-8")
+    assert "concesión directa" in markdown
+    assert "Concesiones directas excluidas" in markdown
+
+
+def test_zero_criteria_is_reported_as_insufficient(monkeypatch, tmp_path, profile):
+    empty = _hit(
+        "bdns:3",
+        "Ayudas sin requisitos verificables",
+        "Título de la convocatoria sin frases de elegibilidad.",
+    )
+    service = FakeRagService([empty])
+    _configure(monkeypatch, tmp_path, service)
+
+    state = run(new_run(profile))
+    assert state.items and state.items[0].included is False
+
+    decisions = [
+        HumanDecision(
+            checkpoint=CHECKPOINT_1,
+            item_id=item.id,
+            action="confirm",
+            rationale="test",
+        )
+        for item in state.items
+    ]
+    state = submit_human_decisions(state, decisions)
+
+    assert "0 de 1 incluidas" in state.output["summary"]
+    assert "1 excluidas por requisitos insuficientes" in state.output["summary"]
+    assert state.output["shortlist"] == []

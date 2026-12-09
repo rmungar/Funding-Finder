@@ -25,7 +25,12 @@ from pydantic import BaseModel, Field
 from src.rag import config as rag_config
 from src.rag.cache import JsonFileCache, stable_key
 
-from .extraction import ExtractedCriterion, ExtractedRequirements
+from .extraction import (
+    ExtractedCriterion,
+    ExtractedRequirements,
+    is_atomic_criterion,
+    is_metadata_blob,
+)
 from .llm import LLMError, call_model_json
 from .prompts import MATCHING_INSTRUCTIONS, MATCHING_SYSTEM_PROMPT
 from .state import Usage, Verdict
@@ -33,7 +38,7 @@ from .state import Usage, Verdict
 log = logging.getLogger("agent.matching")
 
 # Bump when the matching prompt or the deterministic rules change.
-MATCHING_CACHE_VERSION = 1
+MATCHING_CACHE_VERSION = 2
 
 
 class CriterionMatch(BaseModel):
@@ -70,6 +75,22 @@ def _profile_text(profile: dict[str, Any]) -> str:
             value = json.dumps(value, ensure_ascii=False)
         parts.append(f"{key}: {value}")
     return _fold(". ".join(parts))
+
+
+_MIXED_CRITERION_REASON = (
+    "El criterio mezcla varios campos; revísalo en las bases."
+)
+
+
+def _mix_reason(text: str) -> str | None:
+    """Return why ``text`` is not a single criterion, or ``None``.
+
+    Shared by the deterministic and the LLM paths: a metadata dump (or a
+    criterion with several clauses) can never produce ``met``/``not_met``.
+    """
+    if is_metadata_blob(text) or not is_atomic_criterion(text):
+        return _MIXED_CRITERION_REASON
+    return None
 
 
 def _get(profile: dict[str, Any], *names: str) -> Any:
@@ -383,6 +404,15 @@ def deterministic_match(
     criterion: ExtractedCriterion,
 ) -> CriterionMatch:
     """Apply the conservative rules to one criterion."""
+    mixed = _mix_reason(criterion.text)
+    if mixed:
+        return CriterionMatch(
+            criterion_id=criterion.id,
+            verdict="unclear",
+            reason=mixed,
+            evidence=criterion.evidence,
+            confidence=0.2,
+        )
     for rule in _RULES:
         result = rule(criterion.text, profile)
         if result is not None:
@@ -462,6 +492,18 @@ def _guard_llm_matches(
         verdict: Verdict = match.verdict
         reason = match.reason.strip()
         evidence = match.evidence or criterion.evidence
+        mixed = _mix_reason(criterion.text)
+        if mixed:
+            result.append(
+                CriterionMatch(
+                    criterion_id=match.criterion_id,
+                    verdict="unclear",
+                    reason=mixed,
+                    evidence=evidence,
+                    confidence=0.2,
+                )
+            )
+            continue
         if verdict == "met" and (not has_profile or not evidence or not reason):
             verdict = "unclear"
             reason = (

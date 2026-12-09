@@ -19,7 +19,10 @@ def test_generation_error_falls_back_to_extractive(monkeypatch, sample_hits):
         "¿Hay ayudas?", sample_hits, model="openrouter/test/model"
     )
 
-    assert answer.startswith("No hay un modelo de generación configurado")
+    assert answer.startswith(
+        "El modelo configurado (openrouter/test/model) no respondió por límite "
+        "de peticiones (429)."
+    )
     assert "Ayudas para digitalización de pymes en Valencia" in answer
     assert model is None
     assert usage == {}
@@ -42,7 +45,9 @@ def test_empty_model_answer_falls_back_to_extractive(monkeypatch, sample_hits):
         "¿Hay ayudas?", sample_hits, model="openrouter/test/model"
     )
 
-    assert answer.startswith("No hay un modelo de generación configurado")
+    assert answer.startswith(
+        "El modelo configurado (openrouter/test/model) no devolvió una respuesta"
+    )
     assert model is None
 
 

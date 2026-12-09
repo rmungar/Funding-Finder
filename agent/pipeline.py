@@ -261,6 +261,11 @@ def retrieve_step(state: RunState) -> RunState:
             service=service,
             llm_model=rag_config.extraction_model() or None,
             usage=state.usage,
+            include_direct_awards=state.include_direct_awards,
+            excluded_direct_awards=state.excluded_direct_awards,
+        )
+        state.relaxed_filters = (
+            list(state.items[0].relaxed_filters) if state.items else []
         )
         state.data_mode = "rag"
         state.rag_status = "ok"
@@ -442,6 +447,13 @@ def matching_step(state: RunState) -> RunState:
 
 def checkpoint_1_step(state: RunState) -> RunState:
     """Stop for human review until decisions exist for this checkpoint."""
+    if not state.items:
+        # Nothing survived retrieval/filtering (for example, every result was a
+        # direct award).  Continue so the report can explain the empty shortlist
+        # instead of waiting for decisions that can never exist.
+        state.status = "running"
+        logger.info("Run %s has no opportunities; skipping the checkpoint", state.run_id)
+        return state
     if not state.decisions_for(CHECKPOINT_1):
         state.status = "waiting_for_human"
         logger.info("Run %s paused at %s", state.run_id, CHECKPOINT_1)
@@ -459,6 +471,9 @@ def checkpoint_1_step(state: RunState) -> RunState:
 def draft_step(state: RunState) -> RunState:
     """Build the shortlist and its checklists from the reviewed items."""
     included = [item for item in state.items if item.included]
+    insufficient = [
+        item for item in state.items if not item.included and item.exclusion_reason
+    ]
     counts = {"met": 0, "unclear": 0, "not_met": 0}
     for item in included:
         for criterion in item.criteria:
@@ -468,12 +483,24 @@ def draft_step(state: RunState) -> RunState:
         "title": "Funding Finder - shortlist",
         "generated_at": utc_now(),
         "summary": (
-            f"{len(included)} of {len(state.items)} opportunities included "
-            "after human review."
+            f"{len(included)} de {len(state.items)} incluidas; "
+            f"{len(insufficient)} excluidas por requisitos insuficientes."
         ),
         "counts": counts,
         "shortlist": [item.model_dump(mode="json") for item in included],
         "excluded": [item.name for item in state.items if not item.included],
+        "excluded_details": [
+            {
+                "id": item.id,
+                "name": item.name,
+                "reason": item.exclusion_reason,
+            }
+            for item in state.items
+            if not item.included
+        ],
+        "excluded_direct_awards": list(state.excluded_direct_awards),
+        "relaxed_filters": list(state.relaxed_filters),
+        "low_confidence": any(item.low_confidence for item in state.items),
         "human_decisions": [
             decision.model_dump(mode="json") for decision in state.human_decisions
         ],
@@ -558,12 +585,21 @@ def _render_markdown(state: RunState) -> str:
                 f"- **Extraction:** {output.get('extraction_status', 'unknown')}",
                 f"- **Matching:** {output.get('matching_status', 'unknown')}",
                 f"- **Index:** {output.get('index_status', 'unknown')}",
+                (
+                    "- **Concesiones directas excluidas:** "
+                    f"{len(output.get('excluded_direct_awards', []))}"
+                ),
                 "",
             ]
         )
         for warning in output.get("index_warnings", []):
             lines.append(f"> Index warning: {warning}")
         if output.get("index_warnings"):
+            lines.append("")
+        if "sectores/beneficiarios" in output.get("relaxed_filters", []):
+            lines.append(
+                "> Sin coincidencias exactas de sector; se muestran las más cercanas."
+            )
             lines.append("")
 
     if output.get("rag_answer"):
@@ -599,12 +635,44 @@ def _render_markdown(state: RunState) -> str:
             lines.append(f"- [ ] {document}")
         lines.append("")
 
-    if output.get("excluded"):
+    if output.get("excluded_details"):
         lines.extend(
             [
-                "## Excluded by the founder",
+                "## Excluidas de la shortlist",
+                "",
+                *[
+                    f"- {item.get('name')}: {item.get('reason') or 'sin motivo indicado'}"
+                    for item in output["excluded_details"]
+                ],
+                "",
+            ]
+        )
+    elif output.get("excluded"):
+        lines.extend(
+            [
+                "## Excluidos por el fundador",
                 "",
                 *[f"- {name}" for name in output["excluded"]],
+                "",
+            ]
+        )
+
+    if output.get("excluded_direct_awards"):
+        lines.extend(
+            [
+                "## Excluidas por concesión directa",
+                "",
+                (
+                    "Estas convocatorias son subvenciones nominativas o "
+                    "concesiones directas a un beneficiario concreto, no "
+                    "convocatorias abiertas:"
+                ),
+                "",
+                *[
+                    f"- {item.get('title')} ({item.get('id')}): "
+                    f"{item.get('reason')}"
+                    for item in output["excluded_direct_awards"]
+                ],
                 "",
             ]
         )
@@ -651,13 +719,19 @@ STEP_FUNCTIONS: dict[str, Callable[[RunState], RunState]] = {
 # Runner ---------------------------------------------------------------------
 
 
-def new_run(user_input: dict[str, Any], *, strict_rag: bool = False) -> RunState:
+def new_run(
+    user_input: dict[str, Any],
+    *,
+    strict_rag: bool = False,
+    include_direct_awards: bool | None = None,
+) -> RunState:
     """Create a fresh run from the founder profile."""
     return RunState(
         user_input=user_input,
         step=STEP_ORDER[0],
         status="running",
         strict_rag=strict_rag,
+        include_direct_awards=include_direct_awards,
     )
 
 

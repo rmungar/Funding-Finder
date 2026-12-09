@@ -5,7 +5,7 @@ from __future__ import annotations
 from unittest.mock import patch
 
 from agent.extraction import ExtractedCriterion, ExtractedRequirements
-from agent.matching import match_criteria
+from agent.matching import deterministic_match, match_criteria
 
 
 def _requirements() -> ExtractedRequirements:
@@ -108,3 +108,51 @@ def test_llm_met_without_evidence_is_downgraded(profile):
         )
     c1 = next(match for match in matches if match.criterion_id == "c1")
     assert c1.verdict == "unclear"
+
+
+def test_metadata_blob_never_returns_met(profile):
+    criterion = ExtractedCriterion(
+        id="blob",
+        text=(
+            "Tipo: Concesión directa. Estado: abierta. "
+            "Beneficiarios: PYME Y PERSONAS FÍSICAS."
+        ),
+        category="other",
+        evidence="Tipo: Concesión directa. Estado: abierta.",
+    )
+    match = deterministic_match(profile, criterion)
+
+    assert match.verdict == "unclear"
+    assert "mezcla varios campos" in match.reason
+
+
+def test_llm_guard_downgrades_metadata_blob(profile):
+    requirements = ExtractedRequirements(
+        criteria=[
+            ExtractedCriterion(
+                id="blob",
+                text=(
+                    "Tipo: Concesión directa. Estado: abierta. "
+                    "Beneficiarios: PYME Y PERSONAS FÍSICAS."
+                ),
+                category="other",
+                evidence="Tipo: Concesión directa. Estado: abierta.",
+            )
+        ]
+    )
+    payload = {
+        "matches": [
+            {
+                "criterion_id": "blob",
+                "verdict": "met",
+                "reason": "El perfil es una PYME.",
+                "evidence": "Beneficiarios: PYME Y PERSONAS FÍSICAS.",
+                "confidence": 0.9,
+            }
+        ]
+    }
+    with patch("agent.matching.call_model_json", return_value=payload):
+        matches = match_criteria(profile, requirements, llm_model="test/model")
+
+    assert matches[0].verdict == "unclear"
+    assert "mezcla varios campos" in matches[0].reason

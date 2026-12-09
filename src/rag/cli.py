@@ -185,6 +185,24 @@ def _filters(args: argparse.Namespace) -> tuple[dict[str, Any], dict[str, str], 
     return where, contains, contains_any, active_only
 
 
+def _no_results_message(plan: Any) -> str:
+    """Explain an empty result set instead of printing nothing."""
+    if plan.relaxed:
+        return (
+            "No se encontraron convocatorias ni siquiera relajando los filtros. "
+            "Prueba con --all para incluir convocatorias cerradas o reformula la búsqueda."
+        )
+    if plan.where or plan.location_where or plan.contains or plan.contains_any:
+        return (
+            "No se encontraron convocatorias con los filtros aplicados. "
+            "Prueba --relax-filters, --all o quita algún filtro."
+        )
+    return (
+        "No se encontraron convocatorias para esa búsqueda. "
+        "Prueba --all para incluir convocatorias cerradas o reformula la consulta."
+    )
+
+
 def _print_hits(hits: Sequence[Any]) -> None:
     for number, hit in enumerate(hits, start=1):
         meta = hit.metadata
@@ -319,6 +337,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             contains_any=contains_any or None,
             auto_filter=auto_filter,
             filter_fallback=filter_fallback,
+            keep_sector=True,
+            allow_unrelated_sectors=filter_fallback,
         )
         if args.json:
             payload: Any = [hit.model_dump() for hit in hits]
@@ -337,6 +357,12 @@ def main(argv: Sequence[str] | None = None) -> int:
                 print("Filtros: " + "; ".join(plan.labels))
             if plan.relaxed:
                 print("Filtros relajados: " + "; ".join(plan.relaxed))
+            if "sectores/beneficiarios" in plan.relaxed and hits:
+                print(
+                    "Sin coincidencias exactas de sector; se muestran las más cercanas."
+                )
+            if not hits:
+                print(_no_results_message(plan))
             _print_hits(hits)
         return 0
 
@@ -349,6 +375,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         contains_any=contains_any or None,
         auto_filter=auto_filter,
         filter_fallback=filter_fallback,
+        keep_sector=True,
+        allow_unrelated_sectors=filter_fallback,
     )
     if args.json:
         print(

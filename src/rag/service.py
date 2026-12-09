@@ -147,6 +147,8 @@ class RagService:
         contains_any: dict[str, list[str]] | None = None,
         auto_filter: bool | None = None,
         filter_fallback: bool | None = None,
+        keep_sector: bool = True,
+        allow_unrelated_sectors: bool | None = None,
     ) -> list[SearchHit]:
         """Return the most relevant chunks for ``query``.
 
@@ -164,6 +166,8 @@ class RagService:
             contains_any=contains_any,
             auto_filter=auto_filter,
             filter_fallback=filter_fallback,
+            keep_sector=keep_sector,
+            allow_unrelated_sectors=allow_unrelated_sectors,
         )
         return hits
 
@@ -178,14 +182,23 @@ class RagService:
         contains_any: dict[str, list[str]] | None = None,
         auto_filter: bool | None = None,
         filter_fallback: bool | None = None,
+        keep_sector: bool = True,
+        allow_unrelated_sectors: bool | None = None,
     ) -> tuple[list[SearchHit], QueryFilters]:
         """Like :meth:`search`, but also returns the exact filters used.
 
         The caller can show ``plan.to_dict()`` to explain why a result set is
         narrow, and ``plan.relaxed`` to warn that a strict filter had to be
-        dropped to avoid an empty answer.
+        dropped to avoid an empty answer.  Sector/beneficiary filters are only
+        dropped when ``allow_unrelated_sectors`` is true; relaxing location,
+        amount or deadline never removes them.
         """
         use_auto = config.auto_filter() if auto_filter is None else auto_filter
+        allow_sector = (
+            config.agent_allow_relaxed_sector()
+            if allow_unrelated_sectors is None
+            else allow_unrelated_sectors
+        )
         if use_auto and not self.metadata_ready():
             # The current index predates the derived metadata (location_*,
             # amount_value, deadline_ordinal, ...).  Applying those filters
@@ -225,7 +238,13 @@ class RagService:
 
         inferred = extract_filters(query)
         candidates = (
-            [inferred, *inferred.relaxations()]
+            [
+                inferred,
+                *inferred.relaxations(
+                    keep_sector=keep_sector,
+                    allow_unrelated_sectors=allow_sector,
+                ),
+            ]
             if use_fallback and not inferred.is_empty()
             else [inferred]
         )
@@ -262,6 +281,8 @@ class RagService:
         auto_filter: bool | None = None,
         filter_fallback: bool | None = None,
         use_cache: bool | None = None,
+        keep_sector: bool = True,
+        allow_unrelated_sectors: bool | None = None,
     ) -> RagAnswer:
         """Retrieve evidence and generate a grounded, cited answer.
 
@@ -313,6 +334,8 @@ class RagService:
             contains_any=contains_any,
             auto_filter=auto_filter,
             filter_fallback=filter_fallback,
+            keep_sector=keep_sector,
+            allow_unrelated_sectors=allow_unrelated_sectors,
         )
         # Retrieval works on chunks, so the same call can appear several times.
         # The answer should mention each opportunity once, with its best chunk.

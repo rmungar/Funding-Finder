@@ -39,7 +39,7 @@ MAX_CONTEXT_CHARS = 14_000
 
 # Bump when the extraction prompt or the deterministic rules change, so cached
 # results from an older algorithm are not reused.
-EXTRACTION_CACHE_VERSION = 1
+EXTRACTION_CACHE_VERSION = 2
 
 
 # Models ---------------------------------------------------------------------
@@ -96,28 +96,160 @@ def _sentences(text: str) -> list[str]:
     return [part for part in parts if len(part) >= 15]
 
 
-_HEADER_LINE = re.compile(
-    r"^(convocatoria|organismo|tipo|estado|plazo(?:\s+de\s+solicitud)?|"
-    r"importe|sectores|ambito(?:\s+geografico)?|resumen|descripcion|"
-    r"periodo(?:\s+de\s+solicitud)?|bases reguladoras|fecha)\s*:",
+# Field labels used by the ingested chunks.  They are concatenated in the same
+# paragraph ("... Tipo: ... Estado: ..."), so the extractor must split on the
+# labels before treating anything as an eligibility sentence.
+_FIELD_LABEL_RE = re.compile(
+    r"(?<!\w)("
+    r"Periodo de solicitud|Plazo de solicitud|Bases reguladoras|"
+    r"Ámbito geográfico|Ambito geografico|Documentación|Documentacion|"
+    r"Convocatoria|Beneficiarios|Descripción|Descripcion|Requisitos|"
+    r"Solicitantes|Destinatarios|Condiciones|Organismo|Sectores|Resumen|"
+    r"Importe|Estado|Tipo|Plazo|Fecha"
+    r")\s*:",
     re.IGNORECASE,
 )
-_STRONG_ELIGIBILITY = re.compile(
-    r"\b(requisit\w*|condici\w*|debe\w*|deber[aá]n?|podr[aá]n?|"
-    r"beneficiari\w*|elegible\w*|solicitante\w*|excluid[oa]s?)\b",
-    re.IGNORECASE,
-)
+
+_FIELD_ALIASES = {
+    "tipo": "tipo",
+    "estado": "estado",
+    "importe": "importe",
+    "sectores": "sectores",
+    "ambito geografico": "ambito geografico",
+    "beneficiarios": "beneficiarios",
+    "periodo de solicitud": "periodo de solicitud",
+    "plazo": "plazo",
+    "plazo de solicitud": "plazo",
+    "organismo": "organismo",
+    "convocatoria": "convocatoria",
+    "resumen": "resumen",
+    "descripcion": "descripcion",
+    "bases reguladoras": "bases reguladoras",
+    "fecha": "fecha",
+    "documentacion": "documentacion",
+    "requisitos": "requisitos",
+    "solicitantes": "solicitantes",
+    "destinatarios": "destinatarios",
+    "condiciones": "condiciones",
+}
+
+# Fields that are pure metadata and must never become an eligibility criterion.
+_INFORMATIONAL_FIELDS = {
+    "tipo",
+    "estado",
+    "importe",
+    "sectores",
+    "ambito geografico",
+    "periodo de solicitud",
+    "plazo",
+    "organismo",
+    "convocatoria",
+    "resumen",
+    "descripcion",
+    "bases reguladoras",
+    "fecha",
+}
+
+# Fields whose value describes who may apply (or an explicit requirement).
+_REQUIREMENT_FIELDS = {
+    "beneficiarios",
+    "requisitos",
+    "solicitantes",
+    "destinatarios",
+    "condiciones",
+    "documentacion",
+}
+
+
+def _canonical_field(label: str | None) -> str | None:
+    if not label:
+        return None
+    return _FIELD_ALIASES.get(_fold(label))
+
+
+def _field_segments(text: str) -> list[tuple[str | None, str | None, str]]:
+    """Split a chunk into ``(field, label, value)`` segments by field label."""
+    value = str(text or "")
+    matches = list(_FIELD_LABEL_RE.finditer(value))
+    if not matches:
+        return [(None, None, value)] if value.strip() else []
+
+    segments: list[tuple[str | None, str | None, str]] = []
+    if matches[0].start() > 0:
+        leading = value[: matches[0].start()].strip(" .;-\n\t")
+        if leading:
+            segments.append((None, None, leading))
+    for index, match in enumerate(matches):
+        end = matches[index + 1].start() if index + 1 < len(matches) else len(value)
+        segment = value[match.end() : end].strip(" .;-\n\t")
+        label = match.group(1)
+        segments.append((_canonical_field(label), label, segment))
+    return segments
+
+
+def is_metadata_blob(text: str) -> bool:
+    """Whether ``text`` is a dump of several metadata fields, not a criterion.
+
+    The ingested chunks concatenate fields (``Tipo:``, ``Estado:``,
+    ``Ámbito geográfico:``...) so a fragment that contains at least two
+    ``Label:`` pairs is a metadata block.  A single ``Beneficiarios:`` field is
+    still a valid, atomic criterion.
+    """
+    value = str(text or "").strip()
+    if not value:
+        return False
+    if len(_FIELD_LABEL_RE.findall(value)) >= 2:
+        return True
+    # Unknown labels still follow the same ``Label:`` shape.  Require at least
+    # two to avoid rejecting a normal sentence that happens to contain a colon.
+    generic = re.findall(
+        r"(?<!\w)[A-ZÁÉÍÓÚÑ][\wÁÉÍÓÚÑáéíóúñ]{1,30}"
+        r"(?:\s+[A-Za-zÁÉÍÓÚÑáéíóúñ]{1,30}){0,4}\s*:",
+        value,
+    )
+    return len(generic) >= 2
+
+
+def is_atomic_criterion(text: str) -> bool:
+    """Whether ``text`` is a single, verifiable requirement.
+
+    Used both by extraction (to avoid emitting aggregated blobs) and by the
+    deterministic matcher (``met`` is only allowed for atomic criteria).
+    """
+    value = _clean(text)
+    if not value:
+        return False
+    if is_metadata_blob(value):
+        return False
+    if len(_FIELD_LABEL_RE.findall(value)) > 1:
+        return False
+    chunks = [
+        part
+        for part in re.split(r";|\n+|(?<=[.!?])\s+", value)
+        if part.strip()
+    ]
+    return len(chunks) <= 1
+
+
+def _criterion_key(text: str) -> str:
+    """Dedupe key: the normalized field value when the text is labelled."""
+    segments = _field_segments(text)
+    if segments:
+        field, _label, value = segments[0]
+        if field and value:
+            return f"{field}:{_fold(value)}"
+    return _fold(text)
 
 
 def _is_metadata_line(sentence: str) -> bool:
-    """Drop chunk headers such as ``Convocatoria:`` or ``Importe:``.
-
-    ``Beneficiarios:`` and real eligibility clauses are kept because they say
-    who can apply.  A header with strong eligibility wording is also kept.
-    """
-    if not _HEADER_LINE.match(sentence):
-        return False
-    return not bool(_STRONG_ELIGIBILITY.search(sentence))
+    """Drop private informational fields such as ``Tipo:`` or ``Importe:``."""
+    value = sentence.strip()
+    if is_metadata_blob(value):
+        return True
+    match = _FIELD_LABEL_RE.match(value)
+    if match and _canonical_field(match.group(1)) in _INFORMATIONAL_FIELDS:
+        return True
+    return False
 
 
 def _hit_texts(hits: Iterable[SearchHit]) -> list[tuple[str, str | None]]:
@@ -293,7 +425,52 @@ def _documents(opportunity: Opportunity, hits: Sequence[SearchHit]) -> list[str]
     return documents[:12]
 
 
-def _category(text: str) -> str:
+_FIELD_CATEGORIES = {
+    "beneficiarios": "beneficiary",
+    "requisitos": "eligibility",
+    "solicitantes": "beneficiary",
+    "destinatarios": "beneficiary",
+    "condiciones": "eligibility",
+    "documentacion": "documents",
+    "plazo": "deadline",
+    "periodo de solicitud": "deadline",
+    "sectores": "sector",
+    "importe": "financial",
+}
+
+_FIELD_CATEGORY_ALIASES = {
+    "beneficiari": "beneficiary",
+    "documentaci": "documents",
+    "plazo": "deadline",
+    "periodo": "deadline",
+    "sector": "sector",
+    "importe": "financial",
+    "requisit": "eligibility",
+    "condici": "eligibility",
+    "solicitante": "beneficiary",
+    "destinatari": "beneficiary",
+}
+
+
+def _category(text: str, field: str | None = None) -> str:
+    """Label a criterion.
+
+    When the value comes from a ``Label: value`` segment the label decides the
+    category (``Beneficiarios`` -> ``beneficiary``); keyword guessing is only a
+    fallback for unlabelled text.
+    """
+    canonical = field
+    if canonical is None:
+        match = _FIELD_LABEL_RE.match(str(text or "").strip())
+        if match:
+            canonical = _canonical_field(match.group(1))
+    if canonical:
+        if canonical in _FIELD_CATEGORIES:
+            return _FIELD_CATEGORIES[canonical]
+        for prefix, category in _FIELD_CATEGORY_ALIASES.items():
+            if canonical.startswith(prefix):
+                return category
+
     folded = _fold(text)
     rules = (
         ("documents", _DOC_HINTS),
@@ -307,7 +484,7 @@ def _category(text: str) -> str:
         (
             "stage",
             re.compile(
-                r"etapa|pre-?seed|semilla|seed|startup|pyme|constituid|"
+                r"etapa|pre-?seed|semilla|seed|startup|constituid|"
                 r"antiguedad|facturacion|volumen de negocio|tamano"
             ),
         ),
@@ -352,35 +529,89 @@ def _criteria_from_hits(
 ) -> list[ExtractedCriterion]:
     criteria: list[ExtractedCriterion] = []
     seen: set[str] = set()
+
+    def add(
+        *,
+        text: str,
+        evidence: str,
+        field: str | None,
+        url: str | None,
+        confidence: float,
+        dedupe_value: str,
+    ) -> bool:
+        key = f"{field}:{_fold(dedupe_value)}" if field else _fold(dedupe_value)
+        if not text or key in seen:
+            return False
+        seen.add(key)
+        folded = _fold(evidence)
+        required = not bool(
+            re.search(r"recomend|opcional|no obligatori|voluntari", folded)
+        )
+        criteria.append(
+            ExtractedCriterion(
+                id=f"c{len(criteria) + 1}",
+                text=_clean(text, 400),
+                category=_category(text, field),
+                required=required,
+                evidence=_clean(evidence, MAX_EVIDENCE_CHARS),
+                source_url=url or opportunity.url,
+                confidence=confidence,
+            )
+        )
+        return len(criteria) >= MAX_CRITERIA
+
     for text, url in _hit_texts(hits):
-        for sentence in _sentences(text):
-            if _is_metadata_line(sentence):
+        for field, label, value in _field_segments(text):
+            value = _clean(value)
+            if not value:
                 continue
-            if not _ELIGIBILITY.search(sentence):
+            # Pure metadata fields never become eligibility criteria.  Location
+            # is resolved through the exact metadata filters instead.
+            if field in _INFORMATIONAL_FIELDS:
                 continue
-            if len(sentence) < 25 or len(sentence) > 600:
+
+            if field in _REQUIREMENT_FIELDS:
+                # ``Beneficiarios`` is one atomic field; the other requirement
+                # fields may contain several sentences/clauses.
+                if field == "beneficiarios":
+                    pieces = [value]
+                else:
+                    pieces = _sentences(value) or [value]
+                for piece in pieces:
+                    piece = _clean(piece)
+                    if len(piece) < 8 or is_metadata_blob(piece):
+                        continue
+                    prefix = f"{label or field}: " if label else ""
+                    display = f"{prefix}{piece}"
+                    if add(
+                        text=display,
+                        evidence=piece,
+                        field=field,
+                        url=url,
+                        confidence=0.4,
+                        dedupe_value=piece,
+                    ):
+                        return criteria
                 continue
-            key = _fold(sentence)
-            if key in seen:
-                continue
-            seen.add(key)
-            folded = _fold(sentence)
-            required = not bool(
-                re.search(r"recomend|opcional|no obligatori|voluntari", folded)
-            )
-            criteria.append(
-                ExtractedCriterion(
-                    id=f"c{len(criteria) + 1}",
-                    text=_clean(sentence, 400),
-                    category=_category(sentence),
-                    required=required,
-                    evidence=_clean(sentence, MAX_EVIDENCE_CHARS),
-                    source_url=url or opportunity.url,
+
+            # Unlabelled text: keep only explicit eligibility sentences.  A
+            # sentence that still contains several fields is a metadata blob.
+            for sentence in _sentences(value):
+                if _is_metadata_line(sentence) or is_metadata_blob(sentence):
+                    continue
+                if not _ELIGIBILITY.search(sentence):
+                    continue
+                if len(sentence) < 25 or len(sentence) > 600:
+                    continue
+                if add(
+                    text=sentence,
+                    evidence=sentence,
+                    field=None,
+                    url=url,
                     confidence=0.35,
-                )
-            )
-            if len(criteria) >= MAX_CRITERIA:
-                return criteria
+                    dedupe_value=sentence,
+                ):
+                    return criteria
     return criteria
 
 
@@ -416,11 +647,17 @@ def _normalise_llm(
 
     cleaned: list[ExtractedCriterion] = []
     seen: set[str] = set()
+    dropped_blobs = 0
     for index, criterion in enumerate(requirements.criteria, start=1):
         text = _clean(criterion.text, 400)
         if not text:
             continue
-        key = _fold(text)
+        # A multi-field dump is not an eligibility criterion: the model must
+        # point at the concrete requirement, not at the whole chunk header.
+        if is_metadata_blob(text):
+            dropped_blobs += 1
+            continue
+        key = _criterion_key(text)
         if key in seen:
             continue
         seen.add(key)
@@ -450,6 +687,11 @@ def _normalise_llm(
             documents.append(item)
 
     notes = list(requirements.notes)
+    if dropped_blobs:
+        notes.append(
+            "Se descartaron bloques de metadatos que no eran requisitos "
+            "atómicos."
+        )
     if not cleaned:
         notes.append(
             "El modelo no devolvió requisitos con evidencia; se marca todo "

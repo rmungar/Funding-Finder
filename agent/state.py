@@ -84,6 +84,11 @@ class Opportunity(BaseModel):
     required_documents: list[str] = Field(default_factory=list)
     included: bool = True
     is_mock: bool = True
+    # Why the opportunity was excluded (e.g. no verifiable requirements).
+    exclusion_reason: str | None = None
+    # Exact filters that had to be relaxed to retrieve it (backwards compatible).
+    relaxed_filters: list[str] = Field(default_factory=list)
+    low_confidence: bool = False
     # Structured extraction bookkeeping (defaults keep old runs loadable).
     extraction_status: str = "disabled"
     extraction_error: str | None = None
@@ -146,6 +151,13 @@ class RunState(BaseModel):
     matching_error: str | None = None
     index_status: str = "unknown"
     index_warnings: list[str] = Field(default_factory=list)
+    # Direct awards are excluded by default; keep the audit trail for the report.
+    excluded_direct_awards: list[dict[str, Any]] = Field(default_factory=list)
+    # Exact filters that had to be relaxed for the retrieved shortlist.
+    relaxed_filters: list[str] = Field(default_factory=list)
+    # ``None`` means "use RAG_AGENT_INCLUDE_DIRECT_AWARDS"; the CLI flag
+    # overrides it per run.
+    include_direct_awards: bool | None = None
     # When true, a RAG failure stops the run instead of silently using mock data.
     strict_rag: bool = False
     created_at: str = Field(default_factory=utc_now)

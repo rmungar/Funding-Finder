@@ -22,7 +22,9 @@ from __future__ import annotations
 import json
 import logging
 import os
+import random
 import re
+import time
 from typing import Any, TypeVar
 
 from pydantic import BaseModel, ValidationError
@@ -48,6 +50,41 @@ class LLMNotConfiguredError(LLMError):
 
 class LLMResponseError(LLMError):
     """Raised when the model answer cannot be parsed or validated."""
+
+
+class LLMRateLimitError(LLMError):
+    """Raised when every attempt for a model hit the provider's rate limit."""
+
+
+# Simple per-process circuit breaker.  A model that exhausts its retries is
+# skipped for a short cooldown so one dead provider does not stall every call in
+# the same execution.
+_CIRCUIT_OPEN: dict[str, float] = {}
+
+
+def reset_circuit_breaker() -> None:
+    """Clear the cooldown table (used by tests and by a fresh CLI execution)."""
+    _CIRCUIT_OPEN.clear()
+
+
+def _circuit_open(model: str) -> bool:
+    until = _CIRCUIT_OPEN.get(model)
+    if until is None:
+        return False
+    if time.monotonic() >= until:
+        _CIRCUIT_OPEN.pop(model, None)
+        return False
+    return True
+
+
+def _open_circuit(model: str) -> None:
+    cooldown = rag_config.llm_circuit_breaker_seconds()
+    if cooldown > 0:
+        _CIRCUIT_OPEN[model] = time.monotonic() + cooldown
+
+
+def _close_circuit(model: str) -> None:
+    _CIRCUIT_OPEN.pop(model, None)
 
 
 # Configuration --------------------------------------------------------------
@@ -106,6 +143,128 @@ def _request_kwargs(
     return kwargs
 
 
+def _status_code(exc: BaseException) -> int | None:
+    """Best-effort HTTP status from a provider exception."""
+    for attribute in ("status_code", "http_status", "code"):
+        value = getattr(exc, attribute, None)
+        if isinstance(value, int):
+            return value
+    response = getattr(exc, "response", None)
+    status = getattr(response, "status_code", None)
+    if isinstance(status, int):
+        return status
+    match = re.search(r"\b(\d{3})\b", str(exc))
+    if match:
+        candidate = int(match.group(1))
+        if 400 <= candidate <= 599:
+            return candidate
+    return None
+
+
+def _is_rate_limit(exc: BaseException) -> bool:
+    if _status_code(exc) == 429:
+        return True
+    return "ratelimit" in type(exc).__name__.lower()
+
+
+def _retry_after(exc: BaseException) -> float | None:
+    """Seconds requested by a ``Retry-After`` header, if the provider sent one."""
+    response = getattr(exc, "response", None)
+    headers = getattr(response, "headers", None) or getattr(exc, "headers", None)
+    if headers:
+        try:
+            raw = headers.get("retry-after") or headers.get("Retry-After")
+        except AttributeError:
+            raw = None
+        if raw is not None:
+            try:
+                return max(0.0, float(str(raw).strip()))
+            except ValueError:
+                pass
+    # LiteLLM sometimes embeds the provider headers in the exception text.
+    match = re.search(
+        r'(?i)"?retry[-_]after(?:[_a-z]*)?"?\s*[:=]\s*"?(\d+(?:\.\d+)?)',
+        str(exc),
+    )
+    if match:
+        try:
+            return max(0.0, float(match.group(1)))
+        except ValueError:
+            return None
+    return None
+
+
+def _retry_delay(exc: BaseException, attempt: int) -> float:
+    """Exponential backoff with jitter, honouring ``Retry-After``."""
+    header = _retry_after(exc)
+    if header is not None:
+        return header
+    base = rag_config.llm_retry_base_seconds()
+    if base <= 0:
+        return 0.0
+    exponential = base * (2 ** (attempt - 1))
+    return exponential + random.uniform(0, base)
+
+
+def _count_attempt(usage: Usage | None, model: str) -> None:
+    """Count every real provider call, including failed attempts."""
+    if usage is None:
+        return
+    usage.calls += 1
+    usage.models[model] = usage.models.get(model, 0) + 1
+
+
+def _call_with_retries(
+    model_id: str,
+    messages: list[dict[str, str]],
+    *,
+    timeout: float | None,
+    temperature: float | None,
+    max_tokens: int | None,
+    usage: Usage | None,
+) -> Any:
+    """Call the provider with retries for 429/rate-limit errors only."""
+    attempts = rag_config.llm_max_retries()
+    last_error: BaseException | None = None
+    for attempt in range(1, attempts + 1):
+        _count_attempt(usage, model_id)
+        try:
+            return _completion(
+                **_request_kwargs(
+                    model_id,
+                    messages,
+                    timeout=timeout,
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                )
+            )
+        except LLMError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - surface provider errors clearly
+            last_error = exc
+            if not _is_rate_limit(exc):
+                # 400/401/403 and any other provider error are configuration
+                # problems: retrying only wastes time.
+                raise LLMError(f"LLM call failed ({model_id}): {exc}") from exc
+            if attempt >= attempts:
+                break
+            delay = _retry_delay(exc, attempt)
+            log.warning(
+                "Rate limited by %s (attempt %s/%s); retrying in %.1fs",
+                model_id,
+                attempt,
+                attempts,
+                delay,
+            )
+            time.sleep(delay)
+
+    _open_circuit(model_id)
+    raise LLMRateLimitError(
+        f"Rate limit exhausted for {model_id} after {attempts} attempt(s): "
+        f"{last_error}"
+    ) from last_error
+
+
 def _response_text(response: Any) -> str:
     try:
         content = response.choices[0].message.content
@@ -140,9 +299,9 @@ def _record_usage(
     model: str,
     payload: dict[str, Any],
 ) -> None:
+    del model  # attempts are counted by ``_count_attempt``
     if usage is None:
         return
-    usage.calls += 1
     total = payload.get("total_tokens")
     if total is None:
         total = int(payload.get("prompt_tokens") or 0) + int(
@@ -152,7 +311,6 @@ def _record_usage(
         usage.tokens += int(total or 0)
     except (TypeError, ValueError):
         pass
-    usage.models[model] = usage.models.get(model, 0) + 1
 
 
 # JSON parsing ---------------------------------------------------------------
@@ -261,63 +419,96 @@ def call_model_json(
         How many repair requests to send after an invalid answer (default 1,
         matching the product rule "one repair retry").
     """
-    model_id = configured_model(model)
-    if not model_id:
+    primary = configured_model(model)
+    if not primary:
         raise LLMNotConfiguredError(
             "RAG_LLM_MODEL is empty; use the deterministic fallback."
         )
 
-    messages: list[dict[str, str]] = []
-    if system:
-        messages.append({"role": "system", "content": system})
-    messages.append({"role": "user", "content": prompt})
+    models: list[str] = [primary]
+    for candidate in rag_config.llm_fallback_models():
+        if candidate not in models:
+            models.append(candidate)
 
-    last_error: Exception | None = None
+    base_messages: list[dict[str, str]] = []
+    if system:
+        base_messages.append({"role": "system", "content": system})
+    base_messages.append({"role": "user", "content": prompt})
+
     attempts = max(0, repair_attempts) + 1
-    for attempt in range(1, attempts + 1):
-        try:
-            response = _completion(
-                **_request_kwargs(
+    last_error: Exception | None = None
+
+    for model_id in models:
+        if _circuit_open(model_id):
+            log.warning("Skipping %s: circuit breaker is open", model_id)
+            continue
+
+        messages = list(base_messages)
+        for attempt in range(1, attempts + 1):
+            try:
+                response = _call_with_retries(
                     model_id,
                     messages,
                     timeout=timeout,
                     temperature=temperature,
                     max_tokens=max_tokens,
+                    usage=usage,
                 )
-            )
-        except LLMError:
-            raise
-        except Exception as exc:  # noqa: BLE001 - surface provider errors clearly
-            raise LLMError(f"LLM call failed ({model_id}): {exc}") from exc
-
-        payload = _usage_dict(response)
-        _record_usage(usage, model=model_id, payload=payload)
-        text = _response_text(response)
-
-        try:
-            return _validate_payload(extract_json(text), response_model)
-        except LLMResponseError as exc:
-            last_error = exc
-            log.warning(
-                "Invalid JSON from %s (attempt %s/%s): %s",
-                model_id,
-                attempt,
-                attempts,
-                exc,
-            )
-            if attempt >= attempts:
+            except LLMRateLimitError as exc:
+                last_error = exc
+                log.warning(
+                    "Rate limit exhausted for %s; trying the fallback model",
+                    model_id,
+                )
                 break
-            # Keep the invalid answer in the conversation so the repair request
-            # is anchored to it.
-            messages = [
-                *messages,
-                {"role": "assistant", "content": text},
-                {
-                    "role": "user",
-                    "content": _repair_prompt(exc, response_model),
-                },
-            ]
+            except LLMError as exc:
+                # 400/401/403/config errors are not retried on this model.
+                last_error = exc
+                log.warning("LLM call failed for %s: %s", model_id, exc)
+                break
 
+            _close_circuit(model_id)
+            payload = _usage_dict(response)
+            _record_usage(usage, model=model_id, payload=payload)
+            text = _response_text(response)
+
+            try:
+                return _validate_payload(extract_json(text), response_model)
+            except LLMResponseError as exc:
+                last_error = exc
+                log.warning(
+                    "Invalid JSON from %s (attempt %s/%s): %s",
+                    model_id,
+                    attempt,
+                    attempts,
+                    exc,
+                )
+                if attempt >= attempts:
+                    break
+                # Keep the invalid answer in the conversation so the repair
+                # request is anchored to it.
+                messages = [
+                    *messages,
+                    {"role": "assistant", "content": text},
+                    {
+                        "role": "user",
+                        "content": _repair_prompt(exc, response_model),
+                    },
+                ]
+
+        # A model that answered but produced invalid JSON does not get replaced
+        # by a fallback: the prompt/schema problem would repeat there too.
+        if isinstance(last_error, LLMResponseError):
+            raise last_error
+
+    if last_error is None:
+        raise LLMRateLimitError(
+            "All configured models are rate-limited or cooling down; "
+            "using the deterministic fallback."
+        )
+    if isinstance(last_error, LLMError):
+        log.error("LLM call failed after %s model(s): %s", len(models), last_error)
+        raise last_error
     raise LLMResponseError(
         f"The model did not return valid JSON after {attempts} attempt(s): "
         f"{last_error}"

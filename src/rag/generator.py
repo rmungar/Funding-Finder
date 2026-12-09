@@ -24,6 +24,25 @@ class GenerationError(RuntimeError):
     """Raised when the LLM call fails."""
 
 
+RATE_LIMIT_HEADER = (
+    "El modelo configurado ({model}) no respondió por límite de peticiones "
+    "(429). Se muestran las convocatorias recuperadas sin redacción."
+)
+GENERATION_ERROR_HEADER = (
+    "El modelo configurado ({model}) no devolvió una respuesta utilizable; "
+    "se muestran las convocatorias recuperadas sin redacción."
+)
+
+
+def _is_rate_limit(exc: BaseException) -> bool:
+    if "ratelimit" in type(exc).__name__.lower():
+        return True
+    status = getattr(exc, "status_code", None)
+    if status == 429:
+        return True
+    return "429" in str(exc)
+
+
 def build_context(hits: Sequence[SearchHit]) -> str:
     """Render the retrieved chunks with the metadata needed for citations."""
     blocks: list[str] = []
@@ -100,8 +119,27 @@ def generate(
     except Exception as exc:  # noqa: BLE001 - free models rate-limit often
         # Free OpenRouter models answer 429/empty fairly often; a grounded
         # extractive answer beats failing the whole question.
+        if _is_rate_limit(exc):
+            log.warning(
+                "LLM call rate limited (%s): %s; using the extractive answer",
+                model,
+                exc,
+            )
+            return (
+                _extractive_answer(
+                    hits, header=RATE_LIMIT_HEADER.format(model=model)
+                ),
+                None,
+                {},
+            )
         log.warning("LLM call failed (%s): %s; using the extractive answer", model, exc)
-        return _extractive_answer(hits), None, {}
+        return (
+            _extractive_answer(
+                hits, header=GENERATION_ERROR_HEADER.format(model=model)
+            ),
+            None,
+            {},
+        )
 
     try:
         answer = (response.choices[0].message.content or "").strip()
@@ -109,7 +147,13 @@ def generate(
         raise GenerationError(f"Unexpected LLM response: {response!r}") from exc
     if not answer:
         log.warning("LLM %s returned an empty answer; using the extractive answer", model)
-        return _extractive_answer(hits), None, {}
+        return (
+            _extractive_answer(
+                hits, header=GENERATION_ERROR_HEADER.format(model=model)
+            ),
+            None,
+            {},
+        )
 
     usage: dict[str, Any] = {}
     raw_usage = getattr(response, "usage", None)
@@ -121,12 +165,14 @@ def generate(
     return answer, model, usage
 
 
-def _extractive_answer(hits: Sequence[SearchHit]) -> str:
+def _extractive_answer(
+    hits: Sequence[SearchHit], *, header: str = EXTRACTIVE_HEADER
+) -> str:
     """Grounded fallback: list the best calls with their metadata."""
     if not hits:
         return "No encuentro la respuesta en las convocatorias indexadas."
 
-    lines = [EXTRACTIVE_HEADER, ""]
+    lines = [header, ""]
     for number, hit in enumerate(hits, start=1):
         meta = hit.metadata
         title = meta.get("title") or hit.id

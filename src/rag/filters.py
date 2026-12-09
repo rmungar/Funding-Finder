@@ -92,6 +92,45 @@ def _merge_contains_any(
     return {key: values for key, values in merged.items() if values}
 
 
+def _without_numeric_limits(clause: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Remove only ``amount_value``/``deadline_ordinal`` clauses.
+
+    Country, source, status and any other hard filters are preserved.  The
+    recursion handles the ``$and`` wrapper produced by :func:`normalize_where`.
+    """
+    if not clause:
+        return None
+    if "$and" in clause and len(clause) == 1:
+        parts = [
+            cleaned
+            for cleaned in (
+                _without_numeric_limits(part) for part in clause.get("$and") or []
+            )
+            if cleaned
+        ]
+        if not parts:
+            return None
+        if len(parts) == 1:
+            return parts[0]
+        return {"$and": parts}
+    if "$or" in clause and len(clause) == 1:
+        parts = [
+            cleaned
+            for cleaned in (
+                _without_numeric_limits(part) for part in clause.get("$or") or []
+            )
+            if cleaned
+        ]
+        if not parts:
+            return None
+        if len(parts) == 1:
+            return parts[0]
+        return {"$or": parts}
+    if any(key in {"amount_value", "deadline_ordinal"} for key in clause):
+        return None
+    return clause
+
+
 @dataclass
 class QueryFilters:
     """Exact filters inferred from a query (plus their human-readable labels)."""
@@ -124,20 +163,47 @@ class QueryFilters:
             relaxed=[*self.relaxed, *[item for item in other.relaxed if item not in self.relaxed]],
         )
 
-    def relaxations(self) -> list["QueryFilters"]:
-        """Progressively broader plans, from strict to only the hard filters."""
+    def relaxations(
+        self,
+        *,
+        keep_sector: bool = True,
+        allow_unrelated_sectors: bool = False,
+    ) -> list["QueryFilters"]:
+        """Progressively broader plans, from strict to only the hard filters.
+
+        Order matters: amount/deadline are relaxed first, then location, and the
+        sector/beneficiary restriction is the *last* one.  It is only dropped
+        when the caller explicitly allows unrelated sectors (``keep_sector`` is
+        kept for backwards compatibility: ``False`` also authorises it).
+        """
         relaxed: list[QueryFilters] = []
-        without_contains = self._clone(
-            contains_any={},
-            relaxed=[*self.relaxed, "sectores/beneficiarios"],
+
+        # 1. Drop amount/deadline while keeping country/status/location/sector.
+        without_limits = self._clone(
+            where=_without_numeric_limits(self.where),
+            relaxed=[*self.relaxed, "importe/plazo"],
         )
-        relaxed.append(without_contains)
-        relaxed.append(
-            without_contains._clone(
-                location_where=None,
-                relaxed=[*without_contains.relaxed, "ubicación"],
+        relaxed.append(without_limits)
+
+        # 2. Drop location while still keeping the sector/beneficiary.
+        without_location = without_limits._clone(
+            location_where=None,
+            relaxed=[*without_limits.relaxed, "ubicación"],
+        )
+        relaxed.append(without_location)
+
+        # 3. Sector/beneficiary is the last restriction and needs explicit
+        # authorisation.  When dropped it is always labelled.
+        if allow_unrelated_sectors or not keep_sector:
+            relaxed.append(
+                without_location._clone(
+                    contains_any={},
+                    relaxed=[
+                        *without_location.relaxed,
+                        "sectores/beneficiarios",
+                    ],
+                )
             )
-        )
         return relaxed
 
     def _clone(self, **overrides: Any) -> "QueryFilters":
