@@ -32,7 +32,7 @@ Para cambiar las rutas, añade estas variables a `.env`:
 ```dotenv
 BDNS_DUCKDB_PATH=data/bdns.duckdb
 EU_FUNDING_DUCKDB_PATH=data/eu_funding.duckdb
-BDNS_DBT_DIR=src/funding_finder/dbt
+BDNS_DBT_DIR=src/dbt
 ```
 
 La clave pública de la API europea usa `SEDIA` por defecto; no hace falta

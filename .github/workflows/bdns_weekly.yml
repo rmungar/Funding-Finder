@@ -1,13 +1,18 @@
-name: BDNS weekly
+name: Funding weekly
 
 on:
   schedule:
     - cron: "0 2 * * 1"          # lunes 02:00 UTC = 03:00 en Madrid (invierno)
   workflow_dispatch:
     inputs:
-      max_items:
-        description: "Límite de convocatorias (vacío = sin límite)"
+      initial_date:
+        description: "Fecha inicial YYYY-MM-DD (vacío = últimos 3 meses)"
         required: false
+        default: ""
+      max_items:
+        description: "Nº máximo por fuente (vacío = sin límite; p. ej. 100/500)"
+        required: false
+        default: ""
       skip_dbt:
         description: "Solo ingesta"
         type: boolean
@@ -24,10 +29,9 @@ permissions:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 180
     env:
-      BDNS_DUCKDB_PATH: data/bdns.duckdb
-      BDNS_DBT_DIR: src/dbt
+      INGESTION_RATE_LIMIT: "9"
     steps:
       - uses: actions/checkout@v4
 
@@ -55,10 +59,12 @@ jobs:
 
       - name: Ejecutar pipeline
         env:
+          INITIAL_DATE: ${{ inputs.initial_date }}
           MAX_ITEMS: ${{ inputs.max_items }}
           SKIP_DBT: ${{ inputs.skip_dbt }}
         run: |
           args=(-v)
+          [ -n "$INITIAL_DATE" ] && args+=(--initial-date "$INITIAL_DATE")
           [ -n "$MAX_ITEMS" ] && args+=(--max-items "$MAX_ITEMS")
           [ "$SKIP_DBT" = "true" ] && args+=(--skip-dbt)
           python run_weekly.py "${args[@]}"
@@ -69,7 +75,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: bdns-state
-          path: data/bdns.duckdb
+          path: data/funding.duckdb
           retention-days: 90
 
       - name: Exportar mart a Parquet

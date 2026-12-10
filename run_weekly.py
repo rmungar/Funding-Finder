@@ -145,14 +145,15 @@ def _pipeline(name: str, db_path: Path):
 def source_initial_date(name: str, override: str | None = None) -> str | None:
     """First-load window for a source.
 
-    BDNS defaults to 6 months because each call needs one detail request;
-    France defaults to 24 months because its snapshot is a single CSV.  An
-    explicit ``--initial-date`` wins for both.
+    All sources default to the last 3 months; an explicit ``--initial-date``
+    wins.  BDNS is the only expensive one (one detail request per call).
     """
     if override:
         return override
     if name == "bdns":
         return config.bdns_initial_date()
+    if name == "eu":
+        return config.eu_initial_date()
     if name == "fr":
         return config.fr_initial_date()
     return None
@@ -179,7 +180,11 @@ def run_source(
                 page_size=page_size,
             )
         elif name == "eu":
-            source = eu_funding_source(max_items=max_items, page_size=page_size)
+            source = eu_funding_source(
+                max_items=max_items,
+                page_size=page_size,
+                initial_date=since,
+            )
         elif name == "fr":
             source = fr_aides_source(max_items=max_items, initial_date=since)
         else:  # pragma: no cover - guarded by argparse
@@ -235,12 +240,15 @@ def _raw_tables_status(db_path: Path) -> dict[str, bool]:
 
 
 def ensure_raw_stubs(db_path: Path, sources: list[str]) -> list[str]:
-    """Create empty raw tables for sources that produced no data at all.
+    """Create empty raw tables that the staging models expect but dlt did not.
 
     The canonical mart unions the three sources, so a blocked source (BDNS in
-    some networks) would otherwise prevent building anything.  Empty tables are
-    created only when the raw table does not exist, so real data is never
-    overwritten.  The run manifest still records the source as failed.
+    some networks) would otherwise prevent building anything.  It also covers
+    child tables (for example ``convocatorias__sectores``): dlt only materializes
+    a nested table when at least one loaded record carries that list, so a small
+    batch may leave it missing even though its parent loaded fine.  Tables are
+    created only when they do not exist, so real data is never overwritten.  The
+    run manifest still records the source as failed.
     """
     if not db_path.is_file() or not sources:
         return []
@@ -368,11 +376,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Funding Finder manual ingestion")
     parser.add_argument("--sources", default="all",
                         help="all | lista separada por comas: bdns,eu,fr")
-    parser.add_argument("--max-items", type=int, default=100,
-                        help="Límite por fuente (pruebas; p. ej. 100)")
+    parser.add_argument("--max-items", type=int, default=None,
+                        help="Nº máximo por fuente, quedándose con los más "
+                             "recientes (defecto: sin límite; p. ej. 100/500)")
     parser.add_argument("--initial-date", default=None,
                         help="Primera carga: fecha YYYY-MM-DD "
-                             "(defecto: BDNS 6 meses, Francia 24 meses)")
+                             "(defecto: últimos 3 meses)")
     parser.add_argument("--page-size", type=int, default=100,
                         help="Tamaño de página de las APIs (defecto: 100)")
     parser.add_argument("--skip-dbt", action="store_true")
@@ -403,17 +412,16 @@ def main(argv: list[str] | None = None) -> int:
     stub_tables: list[str] = []
     raw_status = _raw_tables_status(config.funding_db_path())
     if not args.skip_dbt and ok_sources:
-        missing = [name for name, ok in raw_status.items() if not ok]
-        if missing:
-            stub_tables = ensure_raw_stubs(config.funding_db_path(), missing)
-            if stub_tables:
-                log.warning(
-                    "Fuentes sin datos (%s): se crean tablas raw vacías (%s) para poder "
-                    "construir el mart canónico con las fuentes que sí cargaron.",
-                    ", ".join(missing),
-                    ", ".join(stub_tables),
-                )
-                raw_status = _raw_tables_status(config.funding_db_path())
+        # Failed sources get the full stub set; loaded sources only get the
+        # tables dlt omitted (e.g. child tables with no rows in this batch).
+        stub_tables = ensure_raw_stubs(config.funding_db_path(), list(SOURCE_NAMES))
+        if stub_tables:
+            log.warning(
+                "Tablas raw ausentes: se crean vacías (%s) para poder construir "
+                "el mart canónico con las fuentes que sí cargaron.",
+                ", ".join(stub_tables),
+            )
+            raw_status = _raw_tables_status(config.funding_db_path())
         selection = _dbt_selection(raw_status)
         try:
             dbt_result = run_dbt(selection)

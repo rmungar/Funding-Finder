@@ -147,12 +147,24 @@ def normalize_aide(row: Dict[str, Any], ingested_at: str | None = None) -> Dict[
     }
 
 
-def _within_window(row: Dict[str, Any], initial_date: Optional[date]) -> bool:
-    """Keep permanent aids and aids that close on/after the backfill window."""
+def _within_window(
+    row: Dict[str, Any],
+    initial_date: Optional[date],
+    today: Optional[date] = None,
+) -> bool:
+    """Keep aids created within the window, plus permanent/still-open aids.
+
+    ``initial_date`` is compared with ``aid_validation`` (the date the aid was
+    validated/published).  Aids validated earlier are still kept when they
+    remain open, including permanent schemes without a deadline.
+    """
     if initial_date is None:
         return True
+    validated = parse_fr_date(row.get("aid_validation"))
+    if validated is not None and validated >= initial_date:
+        return True
     deadline = parse_fr_date(row.get("date_fin"))
-    return deadline is None or deadline >= initial_date
+    return is_fr_open(row.get("status"), deadline, today)
 
 
 @dlt.source(name="fr_aides")
@@ -170,10 +182,16 @@ def fr_aides_source(
     @dlt.resource(name="aides", write_disposition="merge", primary_key="id_aid")
     def aides() -> Iterator[Dict[str, Any]]:
         rows = _read_csv("aides", base_url, timeout=timeout)
+        # Newest validated first, so ``max_items`` keeps the N newest aids.
+        rows.sort(
+            key=lambda row: parse_fr_date(row.get("aid_validation")) or date.min,
+            reverse=True,
+        )
         ingested_at = datetime.now(timezone.utc).isoformat()
+        today = date.today()
         loaded = 0
         for row in rows:
-            if not _within_window(row, window_start):
+            if not _within_window(row, window_start, today):
                 continue
             try:
                 record = normalize_aide(row, ingested_at)
@@ -184,7 +202,11 @@ def fr_aides_source(
             loaded += 1
             if max_items is not None and loaded >= max_items:
                 break
-        log.info("aides: %d rows loaded (window from %s)", loaded, window_start)
+        log.info(
+            "aides: %d rows loaded (window from %s, newest first)",
+            loaded,
+            window_start,
+        )
 
     yield aides
 

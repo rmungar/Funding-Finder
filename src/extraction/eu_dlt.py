@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any, Dict, Iterator, Optional
 
 import dlt
@@ -27,6 +27,41 @@ log = logging.getLogger("eu_funding.dlt")
 def _first(metadata: Dict[str, Any], key: str) -> Any:
     value = metadata.get(key)
     return value[0] if isinstance(value, list) and value else value
+
+
+EU_DATE_FORMATS = (
+    "%Y-%m-%dT%H:%M:%S.%f%z",
+    "%Y-%m-%dT%H:%M:%S%z",
+    "%Y-%m-%d",
+)
+
+
+def parse_eu_date(value: Any) -> Optional[date]:
+    """Parse the date formats the EU search API returns (e.g. ``+0100``)."""
+    text = str(value).strip() if value is not None else ""
+    if not text:
+        return None
+    for fmt in EU_DATE_FORMATS:
+        try:
+            return datetime.strptime(text, fmt).date()
+        except ValueError:
+            continue
+    return None
+
+
+def result_date(result: Dict[str, Any]) -> Optional[date]:
+    """Date the opportunity first appeared, used for the window and ordering.
+
+    ``esDA_FirstIngestDate`` is when the EU portal first ingested the entry;
+    fall back to the portal sort date and finally the call start date.
+    """
+    metadata = result.get("metadata")
+    metadata = metadata if isinstance(metadata, dict) else {}
+    for key in ("esDA_FirstIngestDate", "es_SortDate", "startDate"):
+        parsed = parse_eu_date(_first(metadata, key))
+        if parsed is not None:
+            return parsed
+    return None
 
 
 def normalize_result(result: Dict[str, Any]) -> Dict[str, Any]:
@@ -70,12 +105,18 @@ def eu_funding_source(
     rate_per_sec: Optional[float] = None,
     page_size: int = 100,
     max_items: Optional[int] = None,
+    initial_date: Optional[str] = None,
     language: str = "en",
     include_tenders: Optional[bool] = None,
     include_grants: bool = True,
     statuses: Optional[tuple[str, ...]] = None,
 ):
     """Read grant search results into the local `raw_eu_funding` dataset.
+
+    Only opportunities first ingested on/after ``initial_date`` are loaded,
+    newest first.  The API ignores custom sort fields, so ordering is done
+    here after fetching the (small) open/forthcoming snapshot.  When
+    ``max_items`` is set, the N newest records within the window are kept.
 
     dlt's merge applies only to the local destination; the API calls are
     read-only search requests.
@@ -92,17 +133,35 @@ def eu_funding_source(
         primary_key="reference",
     )
     def opportunities() -> Iterator[Dict[str, Any]]:
-        count = 0
-        for result in client.grants_and_tenders(
-            include_tenders=include_tenders,
-            include_grants=include_grants,
-            statuses=statuses or DEFAULT_STATUSES,
-            page_size=page_size,
-            max_items=max_items,
-            language=language,
-        ):
+        window_start = parse_eu_date(initial_date or config.eu_initial_date())
+        # Fetch the full snapshot: the API does not honour custom sort fields,
+        # so the window and the newest-first order are applied client-side.
+        results = list(
+            client.grants_and_tenders(
+                include_tenders=include_tenders,
+                include_grants=include_grants,
+                statuses=statuses or DEFAULT_STATUSES,
+                page_size=page_size,
+                max_items=None,
+                language=language,
+            )
+        )
+        ranked = []
+        for result in results:
+            created = result_date(result)
+            if window_start is not None and created is not None and created < window_start:
+                continue
+            ranked.append((created or date.min, result))
+        ranked.sort(key=lambda item: item[0], reverse=True)
+        if max_items is not None:
+            ranked = ranked[:max_items]
+        for _, result in ranked:
             yield normalize_result(result)
-            count += 1
-        log.info("Read %d EU grant records (tenders=%s)", count, include_tenders)
+        log.info(
+            "Read %d EU grant records (tenders=%s, window from %s, newest first)",
+            len(ranked),
+            include_tenders,
+            window_start,
+        )
 
     yield opportunities
