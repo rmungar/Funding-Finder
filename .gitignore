@@ -233,6 +233,10 @@ data/
 *.duckdb
 *.duckdb.wal
 
+# RAG index and Hugging Face cache (inside data/, listed for clarity)
+data/rag_index/
+data/rag_cache/
+
 # dbt (no folder prefix, so it matches whatever your dbt folder is called)
 target/
 logs/

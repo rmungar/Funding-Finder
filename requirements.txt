@@ -7,4 +7,14 @@ duckdb==1.5.6
 dlt[duckdb]>=1.10
 dbt-duckdb>=1.9
 dotenv
-openai
+
+# RAG layer (see docs/rag.md): Qwen3 embeddings, Chroma, BM25, HF parquet
+sentence-transformers>=5,<6
+torch>=2.4
+chromadb>=1.5,<2
+rank-bm25>=0.2.2
+pyarrow>=16
+huggingface_hub>=0.34
+
+# Test runner used by `pytest -q` and the CI workflow
+pytest>=8,<9

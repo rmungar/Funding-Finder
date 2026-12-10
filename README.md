@@ -160,26 +160,25 @@ This is an **uncommon** product, though it overlaps with existing grant-finder t
 ## 15. Installation and Usage
 
 **Status:** walking skeleton. The complete flow works end to end with synthetic
-mock data. No AI model is connected yet; `agent/llm.py` defines the interface
-for the next iteration.
+mock data. `agent/llm.py` defines the interface for the next iteration. The
+optional RAG layer (see below) can already retrieve real opportunities from the
+published dataset and answer with a configurable LLM.
 
 ### Local setup
 
-Requirements: Python 3.11 or 3.12.
+Requirements: Python 3.11 or newer (the RAG layer was validated on 3.14).
 
 ```bash
-python3.11 -m venv .venv
+python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env      # optional until the model wrapper is connected
-streamlit run app.py
+# then create .env with OPENROUTER_API_KEY (see "Environment variables")
 ```
 
-Open <http://localhost:8501>, click **Load example profile**, then **Start
-analysis**. The run pauses at the human checkpoint: change a verdict, edit a
-criterion or exclude an opportunity, add a one-line rationale, and click
-**Confirm and continue**. The final screen shows the report and offers Markdown
-and JSON downloads.
+This iteration ships the headless pipeline: the run pauses at the human
+checkpoint, human decisions are submitted programmatically, and the final
+report is exported as Markdown and JSON. The Streamlit UI is not part of this
+iteration; `python scripts/smoke_test.py` exercises the same flow end to end.
 
 ### Headless check
 
@@ -192,40 +191,128 @@ python scripts/smoke_test.py
 It runs the pipeline, verifies the pause at `checkpoint_1`, reloads the saved
 JSON, injects human decisions, and checks that the final report is exported.
 
+### RAG search (optional)
+
+`src/rag/` indexes the parquet published in
+[`Funding-finder/Funding_Finder_Dataset`](https://huggingface.co/datasets/Funding-finder/Funding_Finder_Dataset)
+with the same chunking as `Tutorial RAG.ipynb` (256-token chunks, Chroma +
+BM25). Embeddings and answers run on free OpenRouter models by default
+(`OPENROUTER_API_KEY`), so no GPU or model download is needed;
+`RAG_EMBEDDING_BACKEND=local` switches back to `Qwen3-Embedding-0.6B` on
+`sentence-transformers`. See [`docs/rag.md`](docs/rag.md) for the full guide.
+
+```bash
+python -m src.rag.cli ingest --limit 200     # quick validation
+python -m src.rag.cli ingest --rebuild       # full corpus (~21k rows, ~31k chunks)
+python -m src.rag.cli ask "¿Hay ayudas para una startup de IA?"
+python -m src.rag.cli stats                  # chunks, model, age, staleness
+python -m src.rag.cli doctor                 # index + freshness + LLM checks
+python scripts/rag_smoke_test.py             # end-to-end check
+python scripts/rag_quality_test.py           # quality checks on a full index
+python scripts/rag_eval.py --unit-only       # reproducible eval, no model/network
+```
+
+Free-tier requests are shared: ~50/day for the whole RAG (one full ingest is
+~31), 1,000/day after a $10 top-up. If the answer model is rate-limited, `ask`
+returns the grounded extractive answer instead of failing.
+
+The agent now optimises its LLM usage locally: query embeddings are reused
+across filter relaxations, extraction and matching are cached per opportunity
+in `data/cache/rag/`, and the whole shortlist is matched in one batched request
+(`RAG_AGENT_BATCH_MATCHING=1`). `RAG_AGENT_GENERATE_ANSWER=0` removes the
+redundant "Respuesta RAG" section, and `RAG_ANSWER_CACHE_ENABLED=1` caches
+complete answers. A warm run costs **0 chat requests** (or 1 if the extra answer
+is enabled). See [*Cost control*](docs/rag.md#cost-control-caches-batch-matching-and-per-stage-models).
+
+Setting `RAG_AGENT_ENABLED=1` makes the agent pipeline start with a `retrieve` step and
+use real opportunities instead of the synthetic ones. The pipeline then
+extracts structured requirements from each call and compares them with the
+profile: `met` only with explicit evidence, `not_met` only on a contradiction,
+`unclear` otherwise. `--strict-rag` fails instead of falling back to mock data.
+
+```bash
+python -m agent.cli run --profile profile.json --strict-rag
+python -m agent.cli resume <run_id>
+python -m agent.cli doctor
+python -m pytest -q
+```
+
 ### Folder map
 
 ```text
 agent/
   state.py          # RunState and serializable sub-models
-  pipeline.py       # step functions and the runner (mock data)
-  llm.py            # model wrapper interface (not connected yet)
-app.py              # Streamlit UI (form, checkpoint, report)
+  pipeline.py       # step functions and the runner (mock or RAG data)
+  rag_bridge.py     # RAG hits -> Opportunity / grounded answer
+  extraction.py     # structured requirements (LLM JSON or deterministic)
+  matching.py       # profile vs criteria (met / unclear / not_met)
+  prompts.py        # extraction and matching prompts
+  llm.py            # LiteLLM JSON wrapper, repair retry, usage tracking
+  cli.py            # python -m agent.cli run/resume/doctor
+src/rag/
+  config.py         # RAG_* environment variables
+  dataset.py        # HF parquet download and normalization
+  chunking.py       # structure-aware 256-token chunks
+  embeddings.py     # OpenRouter remote embedder + local Qwen3 wrapper
+  store.py          # Chroma collection (cosine)
+  retriever.py      # vector + BM25 hybrid search
+  generator.py      # LiteLLM prompt and extractive fallback
+  service.py        # RagService.search() / RagService.ask()
+  cache.py          # atomic local JSON cache (extraction/matching/answers)
+  ingest.py         # ingest pipeline
+  cli.py            # python -m src.rag.cli
 data/
   runs/             # run JSON + Markdown exports (ignored by git)
-  cache/            # model/search cache for later (ignored by git)
+  rag_index/        # Chroma index + manifest (ignored by git)
+  rag_cache/        # Hugging Face parquet cache (ignored by git)
+  cache/rag/        # extraction/matching/answer cache (ignored by git)
   demo_runs/        # cached runs for judge demo mode (later)
 docs/
   ai_log.md         # AI tools and models used while building
   AI Manifest.md    # summary table of AI usage
+  rag.md            # RAG architecture, usage and troubleshooting
 scripts/
-  smoke_test.py     # headless end-to-end check
+  smoke_test.py       # headless end-to-end check
+  rag_smoke_test.py   # RAG ingest + search + answer check
+  rag_quality_test.py # index, retrieval, filters, agent and CLI checks
+  rag_eval.py         # reproducible retrieval/extraction/matching evaluation
+tests/
+  test_extraction.py  # deterministic + mocked LLM JSON, repair, fallback
+  test_matching.py    # met / unclear / not_met and safety guards
+  test_pipeline_rag.py# RAG pipeline, empty index, strict mode, staleness
+  test_rag_service.py # stats / doctor / search / ask contract
+  test_rag_optimizations.py # query/content cache, batch matching, answer cache
+.github/workflows/rag.yml  # model-free smoke + eval + pytest
 requirements.txt
-.env.example
 ```
 
 ### What is mocked
 
-- Three synthetic funding opportunities with mock requirements and evidence.
-- The `extract` and `matching` steps use deterministic rules, not a model.
-- Deadlines, amounts and quotes are demo data and are labelled as such on
-  screen and in the exported report.
-- `agent/llm.py` intentionally raises `LLMNotConfiguredError` until the real
-  free-tier fallback chain is implemented.
+- Three synthetic funding opportunities with mock requirements and evidence,
+  used only when `RAG_AGENT_ENABLED` is unset or RAG retrieval fails.
+- Without `RAG_LLM_MODEL`, the `extract` and `matching` steps use conservative
+  deterministic rules; with a model they use validated JSON with a repair retry.
+- Mock deadlines, amounts and quotes are demo data and are labelled as such on
+  screen and in the exported report. RAG-mode verdicts always keep their
+  evidence and source URL and remain a reading aid, not an eligibility decision.
 
 ### Environment variables
 
-Copy `.env.example` to `.env`. Keys are only needed once the model wrapper is
-connected; the walking skeleton runs without them. `.env` is ignored by git.
+Create `.env` yourself (it is ignored by git). The default free setup only
+needs these values:
+
+```dotenv
+OPENROUTER_API_KEY=sk-or-v1-...
+RAG_EMBEDDING_BACKEND=openrouter
+RAG_EMBEDDING_MODEL=nvidia/nemotron-3.5-embed-1b:free
+RAG_EMBEDDING_BATCH_SIZE=2048
+RAG_LLM_MODEL=openrouter/particle-ai/particle-1:free
+```
+
+Everything else has a default in `src/config.py` and `src/rag/config.py`; see
+[`docs/rag.md`](docs/rag.md) for the full list. `RAG_EMBEDDING_BACKEND=local`
+switches to Qwen3 on your own machine, and the deterministic RAG fallback runs
+without any key.
 
 
 ## 16. Contributing and License

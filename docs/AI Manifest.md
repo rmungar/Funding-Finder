@@ -9,6 +9,7 @@ Detailed, per-session entries live in [`docs/ai_log.md`](ai_log.md). This table 
 |-----|----|----|
 |Claude Sonnet 5.5|Free Tier|Project Analysis, Suggestions and Architecture Overview|
 |OpenCode (DeepSeek V4.1 Flash Free)|Free Tier|Walking skeleton: state, pipeline, Streamlit UI, smoke test and docs|
+|OpenCode (DeepSeek V4.1 Flash Free)|Free Tier|RAG production readiness: extraction, evidence-based matching, eval harness, tests, doctor/CLI and docs|
 ||||
 ||||
 ||||

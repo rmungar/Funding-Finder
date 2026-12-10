@@ -34,6 +34,7 @@ logger = logging.getLogger(__name__)
 CHECKPOINT_1 = "checkpoint_1"
 
 STEP_ORDER: list[str] = [
+    "retrieve",
     "extract",
     "matching",
     CHECKPOINT_1,
@@ -47,6 +48,13 @@ MOCK_NOTICE = (
     "Demo data: these opportunities and requirements are synthetic examples "
     "created for the walking skeleton. They are not real calls and must not be "
     "used to decide whether to apply."
+)
+
+RAG_NOTICE = (
+    "**Real data.** Opportunities were retrieved from the Funding Finder index "
+    "built from the published dataset. Eligibility comes from comparing the "
+    "extracted requirements with the profile; confirm every verdict in the "
+    "official call before applying."
 )
 
 
@@ -210,8 +218,118 @@ def _classify(requirement: str, user_input: dict[str, Any]) -> tuple[str, str]:
 # Step functions -------------------------------------------------------------
 
 
+def retrieve_step(state: RunState) -> RunState:
+    """Populate real opportunities from the RAG index when it is enabled.
+
+    ``RAG_AGENT_ENABLED=0`` (the default) leaves the walking skeleton untouched.
+    Any failure is non-fatal: the run falls back to mock data and the reason is
+    kept in ``state.rag_error``.
+    """
+    from src.rag import config as rag_config
+
+    if not rag_config.agent_enabled():
+        state.rag_status = "disabled"
+        return state
+
+    from src.rag.service import RagService
+
+    from .rag_bridge import answer_for_profile, build_opportunities
+
+    try:
+        limit = rag_config.agent_result_limit()
+        # One service for both calls: the embedding model and the BM25 index
+        # are loaded once per run instead of once per helper.
+        service = RagService()
+        stats = service.stats()
+        warnings = list(stats.get("warnings") or [])
+        state.index_warnings = warnings
+        if stats.get("error") or not stats.get("chunks"):
+            state.index_status = "error"
+        elif stats.get("index_stale"):
+            state.index_status = "stale"
+        else:
+            state.index_status = "ok"
+        if not service.available():
+            raise RuntimeError(
+                "The RAG index is empty or unreadable. Run "
+                "`python -m src.rag.cli ingest` or check `doctor`."
+            )
+
+        state.items = build_opportunities(
+            state.user_input,
+            limit=limit,
+            service=service,
+            llm_model=rag_config.extraction_model() or None,
+            usage=state.usage,
+            include_direct_awards=state.include_direct_awards,
+            excluded_direct_awards=state.excluded_direct_awards,
+        )
+        state.relaxed_filters = (
+            list(state.items[0].relaxed_filters) if state.items else []
+        )
+        state.data_mode = "rag"
+        state.rag_status = "ok"
+        state.extraction_status = _extraction_status(state.items)
+        state.extraction_error = next(
+            (
+                item.extraction_error
+                for item in state.items
+                if item.extraction_error
+            ),
+            None,
+        )
+        if rag_config.agent_generate_answer():
+            try:
+                state.rag_answer = answer_for_profile(
+                    state.user_input, limit=limit, service=service
+                )
+            except Exception as exc:  # noqa: BLE001 - shortlist still useful
+                state.rag_error = f"answer: {exc}"
+                logger.warning("RAG answer failed: %s", exc)
+        else:
+            # The per-opportunity checklist already carries the extracted
+            # requirements; skipping the extra answer saves one chat call and
+            # one query embedding per run.
+            logger.info("RAG answer disabled by RAG_AGENT_GENERATE_ANSWER=0")
+    except Exception as exc:  # noqa: BLE001 - fall back to the skeleton
+        state.items = []
+        state.data_mode = "none" if state.strict_rag else "mock"
+        state.rag_status = "error"
+        state.rag_error = str(exc)
+        state.extraction_status = "error"
+        state.extraction_error = str(exc)
+        if state.strict_rag:
+            state.status = "error"
+            state.errors.append(
+                f"strict-rag: {exc} (no se usó el fallback mock)"
+            )
+            logger.error("RAG retrieval failed in strict mode: %s", exc)
+            return state
+        logger.warning("RAG retrieval failed; using mock data: %s", exc)
+    return state
+
+
+def _extraction_status(items: list[Opportunity]) -> str:
+    """Summarise per-opportunity extraction results for the run state."""
+    statuses = {item.extraction_status for item in items}
+    if "ok" in statuses:
+        return "ok"
+    if "fallback" in statuses:
+        return "fallback"
+    if "error" in statuses:
+        return "error"
+    return "disabled"
+
+
+
 def extract_step(state: RunState) -> RunState:
     """Load mock opportunities and their raw requirements."""
+    if state.items:
+        logger.info(
+            "Keeping %s opportunities loaded by the RAG step", len(state.items)
+        )
+        return state
+
     state.items = [
         Opportunity(
             id=source["id"],
@@ -237,6 +355,85 @@ def extract_step(state: RunState) -> RunState:
 
 def matching_step(state: RunState) -> RunState:
     """Classify each requirement against the founder profile."""
+    if state.data_mode == "rag":
+        from src.rag import config as rag_config
+
+        from .extraction import ExtractedCriterion, ExtractedRequirements
+        from .matching import match_many
+
+        try:
+            requirements_by_id = {
+                opportunity.id: ExtractedRequirements(
+                    criteria=[
+                        ExtractedCriterion(
+                            id=criterion.id,
+                            text=criterion.text,
+                            category=criterion.category or "other",
+                            required=True,
+                            evidence=criterion.evidence,
+                            source_url=criterion.source_url,
+                        )
+                        for criterion in opportunity.criteria
+                    ],
+                    required_documents=list(opportunity.required_documents),
+                    deadline=opportunity.deadline,
+                    amount=opportunity.amount,
+                    source_url=opportunity.url,
+                )
+                for opportunity in state.items
+            }
+            matches_by_id = match_many(
+                state.user_input,
+                requirements_by_id,
+                llm_model=rag_config.matching_model() or None,
+                usage=state.usage,
+                batch=rag_config.agent_batch_matching(),
+            )
+            for opportunity in state.items:
+                matches = matches_by_id.get(opportunity.id, [])
+                by_id = {match.criterion_id: match for match in matches}
+                for criterion in opportunity.criteria:
+                    match = by_id.get(criterion.id)
+                    if match is None:
+                        criterion.verdict = "unclear"
+                        criterion.note = (
+                            "No se pudo comparar el criterio con el perfil."
+                        )
+                        continue
+                    # Never allow a "met" without textual evidence.
+                    if match.verdict == "met" and not (
+                        match.evidence or criterion.evidence
+                    ):
+                        criterion.verdict = "unclear"
+                        criterion.note = (
+                            "El matching sugería 'met' pero no hay evidencia "
+                            "textual; a confirmar con las bases."
+                        )
+                        continue
+                    criterion.verdict = match.verdict
+                    criterion.note = match.reason
+                    criterion.evidence = match.evidence or criterion.evidence
+                    criterion.source_url = (
+                        criterion.source_url or opportunity.url
+                    )
+            state.matching_status = "ok"
+        except Exception as exc:  # noqa: BLE001 - keep the report usable
+            state.matching_status = "error"
+            state.matching_error = str(exc)
+            logger.warning("RAG matching failed: %s", exc)
+            for opportunity in state.items:
+                for criterion in opportunity.criteria:
+                    criterion.verdict = "unclear"
+                    criterion.note = (
+                        "El matching falló; requiere revisión humana de las "
+                        "bases oficiales."
+                    )
+        logger.info(
+            "Matched %s RAG opportunities against the profile",
+            len(state.items),
+        )
+        return state
+
     for opportunity in state.items:
         for criterion in opportunity.criteria:
             verdict, reason = _classify(criterion.text, state.user_input)
@@ -250,6 +447,13 @@ def matching_step(state: RunState) -> RunState:
 
 def checkpoint_1_step(state: RunState) -> RunState:
     """Stop for human review until decisions exist for this checkpoint."""
+    if not state.items:
+        # Nothing survived retrieval/filtering (for example, every result was a
+        # direct award).  Continue so the report can explain the empty shortlist
+        # instead of waiting for decisions that can never exist.
+        state.status = "running"
+        logger.info("Run %s has no opportunities; skipping the checkpoint", state.run_id)
+        return state
     if not state.decisions_for(CHECKPOINT_1):
         state.status = "waiting_for_human"
         logger.info("Run %s paused at %s", state.run_id, CHECKPOINT_1)
@@ -267,6 +471,9 @@ def checkpoint_1_step(state: RunState) -> RunState:
 def draft_step(state: RunState) -> RunState:
     """Build the shortlist and its checklists from the reviewed items."""
     included = [item for item in state.items if item.included]
+    insufficient = [
+        item for item in state.items if not item.included and item.exclusion_reason
+    ]
     counts = {"met": 0, "unclear": 0, "not_met": 0}
     for item in included:
         for criterion in item.criteria:
@@ -276,12 +483,24 @@ def draft_step(state: RunState) -> RunState:
         "title": "Funding Finder - shortlist",
         "generated_at": utc_now(),
         "summary": (
-            f"{len(included)} of {len(state.items)} opportunities included "
-            "after human review."
+            f"{len(included)} de {len(state.items)} incluidas; "
+            f"{len(insufficient)} excluidas por requisitos insuficientes."
         ),
         "counts": counts,
         "shortlist": [item.model_dump(mode="json") for item in included],
         "excluded": [item.name for item in state.items if not item.included],
+        "excluded_details": [
+            {
+                "id": item.id,
+                "name": item.name,
+                "reason": item.exclusion_reason,
+            }
+            for item in state.items
+            if not item.included
+        ],
+        "excluded_direct_awards": list(state.excluded_direct_awards),
+        "relaxed_filters": list(state.relaxed_filters),
+        "low_confidence": any(item.low_confidence for item in state.items),
         "human_decisions": [
             decision.model_dump(mode="json") for decision in state.human_decisions
         ],
@@ -290,6 +509,23 @@ def draft_step(state: RunState) -> RunState:
             "Check the official terms before applying."
         ),
     }
+    state.output["data_mode"] = state.data_mode
+    state.output["rag_status"] = state.rag_status
+    state.output["extraction_status"] = state.extraction_status
+    state.output["matching_status"] = state.matching_status
+    state.output["index_status"] = state.index_status
+    if state.index_warnings:
+        state.output["index_warnings"] = list(state.index_warnings)
+    if state.usage.calls:
+        state.output["usage"] = state.usage.model_dump(mode="json")
+    if state.data_mode == "rag":
+        state.output["rag_answer"] = state.rag_answer
+        state.output["disclaimer"] = (
+            "This report was built from the public Funding Finder index. "
+            "Eligibility verdicts compare extracted requirements with the "
+            "profile; they are a reading aid, not an eligibility decision. "
+            "Confirm them in the official call before applying."
+        )
     logger.info("Drafted shortlist with %s opportunities", len(included))
     return state
 
@@ -306,13 +542,19 @@ def _render_markdown(state: RunState) -> str:
     """Render the final report as Markdown."""
     output = state.output
     profile = state.user_input
+    if output.get("data_mode") == "rag":
+        notice = f"> {RAG_NOTICE}"
+    else:
+        notice = (
+            "> **Demo data.** This run used synthetic opportunities. The report "
+            "shows the agent's reading, not an eligibility decision."
+        )
     lines: list[str] = [
         "# Funding Finder - shortlist",
         "",
         f"Generated: {output.get('generated_at', '')}",
         "",
-        "> **Demo data.** This run used synthetic opportunities. The report "
-        "shows the agent's reading, not an eligibility decision.",
+        notice,
         "",
         "## Startup profile",
         "",
@@ -332,19 +574,48 @@ def _render_markdown(state: RunState) -> str:
             f"{output.get('counts', {}).get('not_met', 0)} appear not met."
         ),
         "",
-        "## Opportunities",
-        "",
     ]
+
+    if output.get("data_mode") == "rag":
+        lines.extend(
+            [
+                "## Data quality",
+                "",
+                f"- **RAG:** {output.get('rag_status', 'unknown')}",
+                f"- **Extraction:** {output.get('extraction_status', 'unknown')}",
+                f"- **Matching:** {output.get('matching_status', 'unknown')}",
+                f"- **Index:** {output.get('index_status', 'unknown')}",
+                (
+                    "- **Concesiones directas excluidas:** "
+                    f"{len(output.get('excluded_direct_awards', []))}"
+                ),
+                "",
+            ]
+        )
+        for warning in output.get("index_warnings", []):
+            lines.append(f"> Index warning: {warning}")
+        if output.get("index_warnings"):
+            lines.append("")
+        if "sectores/beneficiarios" in output.get("relaxed_filters", []):
+            lines.append(
+                "> Sin coincidencias exactas de sector; se muestran las más cercanas."
+            )
+            lines.append("")
+
+    if output.get("rag_answer"):
+        lines.extend(["## Respuesta RAG", "", output["rag_answer"], ""])
+
+    lines.extend(["## Opportunities", ""])
 
     for item in output.get("shortlist", []):
         lines.extend(
             [
                 f"### {item.get('name', '')}",
                 "",
-                f"- **Organisation:** {item.get('organization', '')}",
-                f"- **Deadline:** {item.get('deadline', 'not stated')}",
-                f"- **Amount:** {item.get('amount', 'not stated')}",
-                f"- **Last verified:** {item.get('last_verified', 'not stated')}",
+                f"- **Organisation:** {item.get('organization') or 'not stated'}",
+                f"- **Deadline:** {item.get('deadline') or 'not stated'}",
+                f"- **Amount:** {item.get('amount') or 'not stated'}",
+                f"- **Last verified:** {item.get('last_verified') or 'not stated'}",
                 f"- **Source:** {item.get('url') or 'mock source (no URL)'}",
                 "",
                 "**Criteria**",
@@ -364,12 +635,44 @@ def _render_markdown(state: RunState) -> str:
             lines.append(f"- [ ] {document}")
         lines.append("")
 
-    if output.get("excluded"):
+    if output.get("excluded_details"):
         lines.extend(
             [
-                "## Excluded by the founder",
+                "## Excluidas de la shortlist",
+                "",
+                *[
+                    f"- {item.get('name')}: {item.get('reason') or 'sin motivo indicado'}"
+                    for item in output["excluded_details"]
+                ],
+                "",
+            ]
+        )
+    elif output.get("excluded"):
+        lines.extend(
+            [
+                "## Excluidos por el fundador",
                 "",
                 *[f"- {name}" for name in output["excluded"]],
+                "",
+            ]
+        )
+
+    if output.get("excluded_direct_awards"):
+        lines.extend(
+            [
+                "## Excluidas por concesión directa",
+                "",
+                (
+                    "Estas convocatorias son subvenciones nominativas o "
+                    "concesiones directas a un beneficiario concreto, no "
+                    "convocatorias abiertas:"
+                ),
+                "",
+                *[
+                    f"- {item.get('title')} ({item.get('id')}): "
+                    f"{item.get('reason')}"
+                    for item in output["excluded_direct_awards"]
+                ],
                 "",
             ]
         )
@@ -404,6 +707,7 @@ def export_step(state: RunState) -> RunState:
 
 
 STEP_FUNCTIONS: dict[str, Callable[[RunState], RunState]] = {
+    "retrieve": retrieve_step,
     "extract": extract_step,
     "matching": matching_step,
     CHECKPOINT_1: checkpoint_1_step,
@@ -415,9 +719,20 @@ STEP_FUNCTIONS: dict[str, Callable[[RunState], RunState]] = {
 # Runner ---------------------------------------------------------------------
 
 
-def new_run(user_input: dict[str, Any]) -> RunState:
+def new_run(
+    user_input: dict[str, Any],
+    *,
+    strict_rag: bool = False,
+    include_direct_awards: bool | None = None,
+) -> RunState:
     """Create a fresh run from the founder profile."""
-    return RunState(user_input=user_input, step=STEP_ORDER[0], status="running")
+    return RunState(
+        user_input=user_input,
+        step=STEP_ORDER[0],
+        status="running",
+        strict_rag=strict_rag,
+        include_direct_awards=include_direct_awards,
+    )
 
 
 def next_step(step: str) -> str | None:

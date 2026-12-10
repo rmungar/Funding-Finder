@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>How Funding Finder works · Swimlane</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    :root{--paper:#f5f5f5;--ink:#2d3142;--muted:#4f5d75;--soft:#5a6580;--accent:#bf4520;--accent-tint:rgba(191,69,32,.08);--link:#2e5aa8;--rule:rgba(45,49,66,.12);--label-rule:rgba(45,49,66,.20);--lane:rgba(45,49,66,.018);--node:#fff;--node-stroke:rgba(45,49,66,.25);--sans:'Geist',system-ui,sans-serif;--serif:'Instrument Serif',serif;--mono:'Geist Mono',ui-monospace,monospace}
+    body{font-family:var(--sans);background:var(--paper);color:var(--ink);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:3rem 2rem}
+    .frame{max-width:1000px;width:100%}
+    .eyebrow{font:500 .66rem var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin-bottom:.5rem}
+    h1{font:400 clamp(1.5rem,2.4vw + .75rem,2rem)/1.15 var(--serif);letter-spacing:-.02em;margin-bottom:.5rem}
+    .lede{font:italic 400 1rem/1.4 var(--serif);color:var(--soft);margin-bottom:1.5rem}
+    .diagram-container{width:100%;overflow-x:auto}
+    svg{width:100%;min-width:960px;display:block}
+    .note{font:400 .72rem/1.5 var(--mono);color:var(--soft);margin-top:1rem;max-width:70ch}
+    .note code{font:inherit}
+    @media print{.diagram-container{overflow-x:visible}svg{min-width:0}}
+    svg text{font-family:var(--sans)}
+    .mono{font-family:var(--mono)}
+    .lane{fill:var(--lane)}
+    .rule{stroke:var(--rule)}
+    .label-rule{stroke:var(--label-rule)}
+    .actor{fill:var(--muted);font:500 8px var(--mono);letter-spacing:.08em}
+    .connector{fill:none;stroke:var(--muted);stroke-width:1}
+    .connector.focal{stroke:var(--accent);stroke-width:1.2}
+    .connector.link{stroke:var(--link)}
+    .node-mask{fill:var(--paper)}
+    .node{fill:var(--node);stroke:var(--node-stroke)}
+    .node.focal{fill:var(--accent-tint);stroke:var(--accent);stroke-width:1.2}
+    .role{fill:none;stroke:rgba(45,49,66,.40);stroke-width:.8}
+    .role.focal{stroke:rgba(191,69,32,.60)}
+    .role-text{fill:var(--muted);font:600 7px var(--mono)}
+    .role-text.focal{fill:var(--accent)}
+    .node-title{fill:var(--ink);font:600 12px var(--sans)}
+    .node-sub{fill:var(--muted);font:400 9px var(--mono)}
+    .node-tool{fill:var(--soft);font:400 8px var(--mono)}
+    .arrow-label{fill:var(--soft);font:400 8px var(--mono);letter-spacing:.06em}
+    .legend-key{fill:var(--muted);font:500 7px var(--mono);letter-spacing:.14em}
+    .legend-text{fill:var(--muted);font:400 8px var(--sans)}
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Swimlane · Funding Finder</p>
+    <h1>How Funding Finder works</h1>
+    <p class="lede">The agent reads the fine print. The founder decides.</p>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 960 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="funding-finder-flow-title funding-finder-flow-desc">
+        <title id="funding-finder-flow-title">How Funding Finder works</title>
+        <desc id="funding-finder-flow-desc">Swimlane showing a founder profile moving through RAG retrieval, requirement extraction, evidence-based matching, a human checkpoint and a shortlist report, above a weekly pipeline that builds the funding mart and the index the agent queries.</desc>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="var(--muted)"/></marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="var(--accent)"/></marker>
+          <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#2e5aa8"/></marker>
+        </defs>
+
+        <rect width="960" height="600" fill="var(--paper)"/>
+
+        <!-- Lanes: founder, agent run, weekly data pipeline -->
+        <rect class="lane" x="136" y="56" width="784" height="120"/>
+        <rect class="lane" x="136" y="176" width="784" height="168"/>
+        <rect class="lane" x="136" y="344" width="784" height="168"/>
+        <g class="rule" stroke-width=".8">
+          <line x1="40" y1="56" x2="920" y2="56"/>
+          <line x1="40" y1="176" x2="920" y2="176"/>
+          <line x1="40" y1="344" x2="920" y2="344"/>
+          <line x1="40" y1="512" x2="920" y2="512"/>
+        </g>
+        <line class="label-rule" x1="136" y1="56" x2="136" y2="512"/>
+        <g class="actor" text-anchor="middle">
+          <text x="88" y="120">FOUNDER</text>
+          <text x="88" y="256">AGENT</text>
+          <text x="88" y="268">RAG RUN</text>
+          <text x="88" y="432">DATA PIPELINE</text>
+        </g>
+
+        <!-- Connectors: drawn before nodes, right exit, r=8 elbows, top/bottom entry. -->
+        <path class="connector" d="M 272 116 H 360 Q 368 116 368 124 V 224" marker-end="url(#arrow)"/>
+        <line class="connector" x1="432" y1="260" x2="464" y2="260" marker-end="url(#arrow)"/>
+        <line class="connector" x1="592" y1="260" x2="624" y2="260" marker-end="url(#arrow)"/>
+        <line class="connector focal" x1="688" y1="224" x2="688" y2="152" marker-end="url(#arrow-accent)"/>
+        <path class="connector focal" d="M 752 116 H 840 Q 848 116 848 124 V 224" marker-end="url(#arrow-accent)"/>
+        <line class="connector" x1="272" y1="428" x2="304" y2="428" marker-end="url(#arrow)"/>
+        <line class="connector" x1="432" y1="428" x2="464" y2="428" marker-end="url(#arrow)"/>
+        <path class="connector link" d="M 528 392 V 320 H 376 Q 368 320 368 312 V 296" marker-end="url(#arrow-link)"/>
+        <rect x="536" y="352" width="44" height="12" rx="2" fill="var(--paper)"/>
+        <text class="arrow-label" x="540" y="361" text-anchor="start">QUERY</text>
+
+        <!-- Nodes -->
+        <g text-anchor="middle">
+          <g>
+            <rect class="node-mask" x="144" y="80" width="128" height="72" rx="6"/>
+            <rect class="node" x="144" y="80" width="128" height="72" rx="6"/>
+            <rect class="role" x="152" y="88" width="28" height="12" rx="2"/><text class="role-text" x="166" y="97">FDR</text>
+            <text class="node-title" x="208" y="116">Profile</text>
+            <text class="node-sub" x="208" y="132">startup · stage</text>
+            <text class="node-tool" x="208" y="144">new_run(profile)</text>
+          </g>
+          <g>
+            <rect class="node-mask" x="624" y="80" width="128" height="72" rx="6"/>
+            <rect class="node focal" x="624" y="80" width="128" height="72" rx="6"/>
+            <rect class="role focal" x="632" y="88" width="28" height="12" rx="2"/><text class="role-text focal" x="646" y="97">FDR</text>
+            <text class="node-title" x="688" y="116">Human review</text>
+            <text class="node-sub" x="688" y="132">correct · decide</text>
+            <text class="node-tool" x="688" y="144">submit_human_decisions</text>
+          </g>
+          <g>
+            <rect class="node-mask" x="304" y="224" width="128" height="72" rx="6"/>
+            <rect class="node" x="304" y="224" width="128" height="72" rx="6"/>
+            <rect class="role" x="312" y="232" width="28" height="12" rx="2"/><text class="role-text" x="326" y="241">AGT</text>
+            <text class="node-title" x="368" y="260">Retrieve</text>
+            <text class="node-sub" x="368" y="276">RAG search · top-k</text>
+            <text class="node-tool" x="368" y="288">Chroma + BM25 → RRF</text>
+          </g>
+          <g>
+            <rect class="node-mask" x="464" y="224" width="128" height="72" rx="6"/>
+            <rect class="node" x="464" y="224" width="128" height="72" rx="6"/>
+            <rect class="role" x="472" y="232" width="28" height="12" rx="2"/><text class="role-text" x="486" y="241">AGT</text>
+            <text class="node-title" x="528" y="260">Extract</text>
+            <text class="node-sub" x="528" y="276">requirements</text>
+            <text class="node-tool" x="528" y="288">LLM or deterministic</text>
+          </g>
+          <g>
+            <rect class="node-mask" x="624" y="224" width="128" height="72" rx="6"/>
+            <rect class="node" x="624" y="224" width="128" height="72" rx="6"/>
+            <rect class="role" x="632" y="232" width="28" height="12" rx="2"/><text class="role-text" x="646" y="241">AGT</text>
+            <text class="node-title" x="688" y="260">Match</text>
+            <text class="node-sub" x="688" y="276">verdict + evidence</text>
+            <text class="node-tool" x="688" y="288">match_criteria()</text>
+          </g>
+          <g>
+            <rect class="node-mask" x="784" y="224" width="128" height="72" rx="6"/>
+            <rect class="node" x="784" y="224" width="128" height="72" rx="6"/>
+            <rect class="role" x="792" y="232" width="28" height="12" rx="2"/><text class="role-text" x="806" y="241">AGT</text>
+            <text class="node-title" x="848" y="260">Report</text>
+            <text class="node-sub" x="848" y="276">shortlist · checks</text>
+            <text class="node-tool" x="848" y="288">data/runs/*.md</text>
+          </g>
+          <g>
+            <rect class="node-mask" x="144" y="392" width="128" height="72" rx="6"/>
+            <rect class="node" x="144" y="392" width="128" height="72" rx="6"/>
+            <rect class="role" x="152" y="400" width="28" height="12" rx="2"/><text class="role-text" x="166" y="409">DAT</text>
+            <text class="node-title" x="208" y="428">Weekly job</text>
+            <text class="node-sub" x="208" y="444">BDNS · EU · FR</text>
+            <text class="node-tool" x="208" y="456">GH Action · cron</text>
+          </g>
+          <g>
+            <rect class="node-mask" x="304" y="392" width="128" height="72" rx="6"/>
+            <rect class="node" x="304" y="392" width="128" height="72" rx="6"/>
+            <rect class="role" x="312" y="400" width="28" height="12" rx="2"/><text class="role-text" x="326" y="409">DAT</text>
+            <text class="node-title" x="368" y="428">Build + publish</text>
+            <text class="node-sub" x="368" y="444">dbt mart → Parquet</text>
+            <text class="node-tool" x="368" y="456">run_weekly.py</text>
+          </g>
+          <g>
+            <rect class="node-mask" x="464" y="392" width="128" height="72" rx="6"/>
+            <rect class="node" x="464" y="392" width="128" height="72" rx="6"/>
+            <rect class="role" x="472" y="400" width="28" height="12" rx="2"/><text class="role-text" x="486" y="409">DAT</text>
+            <text class="node-title" x="528" y="428">RAG index</text>
+            <text class="node-sub" x="528" y="444">HF Parquet → chunks</text>
+            <text class="node-tool" x="528" y="456">embed → Chroma + BM25</text>
+          </g>
+        </g>
+
+        <!-- Legend strip -->
+        <line x1="40" y1="536" x2="920" y2="536" stroke="rgba(45,49,66,.10)" stroke-width=".8"/>
+        <text class="legend-key" x="40" y="560">FLOW</text>
+        <line x1="120" y1="556" x2="148" y2="556" stroke="var(--muted)" marker-end="url(#arrow)"/>
+        <text class="legend-text" x="160" y="560">wired handoff</text>
+        <line x1="300" y1="556" x2="328" y2="556" stroke="var(--accent)" stroke-width="1.2" marker-end="url(#arrow-accent)"/>
+        <text class="legend-text" x="340" y="560">human checkpoint</text>
+        <line x1="520" y1="556" x2="548" y2="556" stroke="var(--link)" marker-end="url(#arrow-link)"/>
+        <text class="legend-text" x="560" y="560">RAG handoff</text>
+      </svg>
+    </div>
+
+    <p class="note">The weekly job builds and publishes the funding mart. <code>ingest</code> embeds it once into Chroma + BM25 with a free OpenRouter model; the agent queries that index when <code>RAG_AGENT_ENABLED=1</code>. Without a key or an index, the run falls back to three mock calls.</p>
+  </div>
+</body>
+</html>

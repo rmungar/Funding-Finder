@@ -27,6 +27,9 @@ sys.path.insert(0, str(ROOT))
 # Keep the smoke test hermetic: never write into the real data/runs folder.
 TMP_RUNS = Path(tempfile.mkdtemp(prefix="funding-finder-smoke-"))
 os.environ["FUNDING_FINDER_RUNS_DIR"] = str(TMP_RUNS)
+# This check asserts the synthetic walking-skeleton data, so it must stay in
+# mock mode even when `.env` enables the RAG layer.
+os.environ["RAG_AGENT_ENABLED"] = "0"
 
 from agent.pipeline import CHECKPOINT_1, new_run, run, submit_human_decisions  # noqa: E402
 from agent.state import HumanDecision, RunState  # noqa: E402
