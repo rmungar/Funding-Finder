@@ -195,8 +195,14 @@ def _fresh(stamp, seconds=120):
     return (datetime.now(timezone.utc) - created).total_seconds() < seconds
 
 
+def warn_ingest(lang):
+    """First click: show the cost, start nothing."""
+    return LANG[lang]["pipeline_warning"], gr.update(visible=True)
+
+
 def run_ingest(lang, password, limit):
-    return _start(lang, password, limit, pipeline.INGEST)
+    message = _start(lang, password, limit, pipeline.INGEST)
+    return message, "", gr.update(visible=False)
 
 
 def run_embed(lang, password, limit):
@@ -280,11 +286,15 @@ def build_ui():
                     embed_button = gr.Button(LANG["en"]["pipeline_embed"],
                                              variant="primary")
                     refresh_button = gr.Button(LANG["en"]["pipeline_refresh"])
+                ingest_warning = gr.Markdown(visible=False)
+                confirm_button = gr.Button(LANG["en"]["pipeline_confirm"], visible=False)
                 pipeline_out = gr.Markdown()
 
-                ingest_button.click(run_ingest,
-                                    inputs=[lang, pipeline_password, pipeline_limit],
-                                    outputs=pipeline_out)
+                ingest_button.click(warn_ingest, inputs=lang,
+                                    outputs=[ingest_warning, confirm_button])
+                confirm_button.click(run_ingest,
+                                     inputs=[lang, pipeline_password, pipeline_limit],
+                                     outputs=[pipeline_out, ingest_warning, confirm_button])
                 embed_button.click(run_embed,
                                    inputs=[lang, pipeline_password, pipeline_limit],
                                    outputs=pipeline_out)
@@ -314,6 +324,8 @@ def build_ui():
                 gr.update(value=t["pipeline_ingest"]),
                 gr.update(value=t["pipeline_embed"]),
                 gr.update(value=t["pipeline_refresh"]),
+                gr.update(value=t["pipeline_warning"]),
+                gr.update(value=t["pipeline_confirm"]),
             )
 
         lang.change(
@@ -322,7 +334,8 @@ def build_ui():
             outputs=[title, subtitle, country, sector, beneficiary, funding_type,
                      only_open, note, button, output, chat_intro, message, send,
                      search_file, chat_file, pipeline_intro, pipeline_password,
-                     pipeline_limit, ingest_button, embed_button, refresh_button],
+                     pipeline_limit, ingest_button, embed_button, refresh_button,
+                     ingest_warning, confirm_button],
         )
     return demo
 

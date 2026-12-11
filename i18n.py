@@ -43,6 +43,11 @@ LANG = {
         "pipeline_ingest": "Run ingestion",
         "pipeline_embed": "Run embeddings",
         "pipeline_refresh": "Refresh status",
+        "pipeline_warning": "⚠️ Ingestion can take up to **3 hours**: BDNS is rate-limited to "
+                            "9 requests/s, then dbt rebuilds the mart. The automatic reindex "
+                            "adds about **45 minutes**. It runs on GitHub Actions and "
+                            "continues if you close the page.",
+        "pipeline_confirm": "Confirm ingestion",
         "pipeline_denied": "Wrong password.",
         "pipeline_off": "Pipelines are disabled: set `GH_TOKEN` and `PIPELINE_PASSWORD` "
                         "in the Space secrets.",
@@ -94,6 +99,11 @@ LANG = {
         "pipeline_ingest": "Lancer l'ingestion",
         "pipeline_embed": "Lancer les embeddings",
         "pipeline_refresh": "Actualiser le statut",
+        "pipeline_warning": "⚠️ L'ingestion peut prendre jusqu'à **3 heures** : BDNS est "
+                            "limité à 9 requêtes/s, puis dbt reconstruit le mart. La "
+                            "réindexation automatique ajoute environ **45 minutes**. Elle "
+                            "tourne sur GitHub Actions et continue si vous fermez la page.",
+        "pipeline_confirm": "Confirmer l'ingestion",
         "pipeline_denied": "Mot de passe incorrect.",
         "pipeline_off": "Pipelines désactivés : définissez `GH_TOKEN` et `PIPELINE_PASSWORD` "
                         "dans les secrets du Space.",
