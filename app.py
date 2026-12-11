@@ -1,12 +1,13 @@
 """HF Space entry point: UI + index loading.
 
-Files (copy all six into the Space repo):
+Files copied into the Space repo:
 - app.py      this file: Gradio UI, index download, GPU slot, main()
 - catalog.py  dropdown values (exact strings stored in the index)
 - i18n.py     EN/FR UI strings, label -> value adapter
 - pipeline.py trigger the GitHub Actions that rebuild the corpus and the index
 - profile.py  PDF/TXT upload -> short English search query
 - rag.py      metadata filters, retrieval, prompt
+- ui/         Gradio styles and result rendering
 
 ``common.py`` (embedding function + COLLECTION_NAME) is unchanged.
 
@@ -48,7 +49,9 @@ import pipeline
 from catalog import BENEFICIARIES, COUNTRIES, SECTORS, TYPES
 from i18n import LANG, choices
 from profile import read_document, summarize
-from rag import ask, make_chat_prompt, make_prompt, retrieve
+from rag import ask, make_chat_prompt, retrieve
+from ui.results import _loading, _notice, render_results
+from ui.styles import CSS
 
 INDEX_REPO = os.environ.get("INDEX_REPO", "carlosfr05/funding_finder_index")
 MODEL = os.environ.get("MODEL", "openrouter/free")
@@ -78,10 +81,10 @@ def _normalise(history):
 def _chatbot():
     global _MESSAGES
     try:
-        component = gr.Chatbot(show_label=False, type="messages")
+        component = gr.Chatbot(show_label=False, type="messages", height=520)
         _MESSAGES = True
     except TypeError:  # Gradio < 4.44 rejects `type`
-        component = gr.Chatbot(show_label=False)
+        component = gr.Chatbot(show_label=False, height=520)
         _MESSAGES = False
     return component
 
@@ -91,6 +94,9 @@ def _turn(user, assistant):
         return [{"role": "user", "content": user},
                 {"role": "assistant", "content": assistant}]
     return [[user, assistant]]
+
+
+
 
 
 def load_index(name, embedding_function):
@@ -127,20 +133,21 @@ def file_query(lang, file):
     return (query, None) if query else ("", t["empty"])
 
 
-def run(lang, country, sector, beneficiary, funding_type, only_open, file=None):
+def run(lang, country, sector, beneficiary, funding_type, only_open):
+    """Generator so the first yield paints a loading state before retrieval."""
     t = LANG[lang]
-    text, error = file_query(lang, file)
-    if error:
-        return error
+    busy = gr.update(value=t["searching"], interactive=False)
+    idle = gr.update(value=t["button"], interactive=True)
+    yield _loading(t), busy
     try:
-        pairs = retrieve(COLLECTION, country, sector, beneficiary, funding_type, only_open,
-                         text=text or None)
+        pairs = retrieve(COLLECTION, country, sector, beneficiary, funding_type, only_open)
     except Exception as exc:  # index down, bad filter, empty collection
-        return t["index_error"].format(err=f"{type(exc).__name__}: {exc}")
+        yield _notice(t["index_error"].format(err=f"{type(exc).__name__}: {exc}")), idle
+        return
     if not pairs:
-        return t["no_results"]
-    return ask(CLIENT, MODEL, lang,
-               make_prompt(lang, country, sector, beneficiary, funding_type, pairs))
+        yield _notice(t["no_results"]), idle
+        return
+    yield render_results(pairs, lang), idle
 
 
 def chat_reply(lang, message, history, file=None):
@@ -163,6 +170,28 @@ def chat_reply(lang, message, history, file=None):
     answer = ask(CLIENT, MODEL, lang,
                  make_chat_prompt(lang, question, pairs)) if pairs else t["no_results"]
     return history + _turn(message or t["chat_file_message"], answer), "", None
+
+
+def clear_chat():
+    """Empty the conversation and detach the current document."""
+    return [], "", None
+
+
+def _file_status(t, file):
+    """Status line and remove button update for the attached document."""
+    if not file:
+        return t["chat_no_file"], gr.update(value=t["chat_remove"], visible=False)
+    return (t["chat_selected_file"],
+            gr.update(value=t["chat_remove"], visible=True))
+
+
+def file_status(lang, file):
+    return _file_status(LANG[lang], file)
+
+
+def clear_file(lang):
+    """Detach the document without touching the conversation."""
+    return (None, *_file_status(LANG[lang], None))
 
 
 def _start(lang, password, limit, workflow):
@@ -230,10 +259,23 @@ def pipeline_report(lang):
 
 
 def build_ui():
-    with gr.Blocks(title="Funding Finder") as demo:
-        lang = gr.Radio([("English", "en"), ("Français", "fr")], value="en",
-                        show_label=False, container=False)
-        with gr.Tabs():
+    with gr.Blocks(title="Funding Finder", css=CSS) as demo:
+        with gr.Row(elem_classes=["ff-top-controls"]):
+            lang = gr.Radio([("English", "en"), ("Français", "fr")], value="en",
+                            show_label=False, container=False,
+                            elem_classes=["ff-language-toggle"])
+            theme_mode = gr.Radio(
+                choices=[
+                    (LANG["en"]["theme_light"], "light"),
+                    (LANG["en"]["theme_dark"], "dark"),
+                ],
+                value="dark",
+                label=LANG["en"]["theme_label"],
+                show_label=False,
+                container=False,
+                elem_classes=["ff-theme-toggle"],
+            )
+        with gr.Tabs(elem_classes=["ff-main-tabs"]):
             with gr.Tab("Search · Búsqueda"):
                 title = gr.Markdown(LANG["en"]["title"])
                 subtitle = gr.Markdown(LANG["en"]["subtitle"])
@@ -247,48 +289,184 @@ def build_ui():
                     funding_type = gr.Dropdown(choices(TYPES, "en"), value="any",
                                                label=LANG["en"]["type"])
                 only_open = gr.Checkbox(value=True, label=LANG["en"]["open"])
-                search_file = gr.File(label=LANG["en"]["file_label"],
-                                      file_types=[".pdf", ".txt"], type="filepath")
                 note = gr.Markdown(LANG["en"]["note"])
                 button = gr.Button(LANG["en"]["button"], variant="primary")
-                output = gr.Markdown(label=LANG["en"]["output"])
+                results = gr.HTML()
 
                 button.click(
                     run,
-                    inputs=[lang, country, sector, beneficiary, funding_type, only_open,
-                            search_file],
-                    outputs=output,
+                    inputs=[lang, country, sector, beneficiary, funding_type, only_open],
+                    outputs=[results, button],
+                    show_progress=False,
                 )
             with gr.Tab("Chat"):
-                chat_intro = gr.Markdown(LANG["en"]["chat_intro"])
-                chatbot = _chatbot()
-                message = gr.Textbox(show_label=False,
-                                     placeholder=LANG["en"]["chat_placeholder"])
-                chat_file = gr.File(label=LANG["en"]["file_label"],
-                                    file_types=[".pdf", ".txt"], type="filepath")
-                send = gr.Button(LANG["en"]["chat_send"], variant="primary")
+                with gr.Row():
+                    with gr.Column(scale=4):
+                        chat_title = gr.Markdown(LANG["en"]["chat_title"])
+                        chat_intro = gr.Markdown(LANG["en"]["chat_intro"])
+                        chatbot = _chatbot()
+                        with gr.Row():
+                            message = gr.Textbox(
+                                show_label=False,
+                                placeholder=LANG["en"]["chat_placeholder"],
+                                container=False,
+                                scale=8,
+                            )
+                            send = gr.Button(LANG["en"]["chat_send"],
+                                             variant="primary", scale=1,
+                                             min_width=110)
+                        chat_clear = gr.Button(LANG["en"]["chat_clear"],
+                                               size="sm", variant="secondary")
+                    with gr.Column(scale=1, min_width=320):
+                        with gr.Group(elem_classes=["ff-doc-card"]):
+                            chat_doc_title = gr.Markdown(
+                                LANG["en"]["chat_doc_title"],
+                                elem_classes=["ff-doc-title"],
+                            )
+                            chat_doc_subtitle = gr.Markdown(
+                                LANG["en"]["chat_doc_subtitle"],
+                                elem_classes=["ff-doc-subtitle"],
+                            )
+                            chat_file = gr.File(
+                                label=LANG["en"]["chat_upload"],
+                                show_label=False,
+                                file_types=[".pdf", ".txt"],
+                                file_count="single",
+                                type="filepath",
+                                elem_classes=["ff-doc-upload"],
+                            )
+                            with gr.Row(elem_classes=["ff-doc-file-row"]):
+                                chat_file_status = gr.Markdown(
+                                    LANG["en"]["chat_no_file"],
+                                    elem_classes=["ff-doc-status"],
+                                    scale=5,
+                                )
+                                chat_file_remove = gr.Button(
+                                    LANG["en"]["chat_remove"],
+                                    size="sm",
+                                    variant="secondary",
+                                    visible=False,
+                                    scale=1,
+                                    min_width=92,
+                                    elem_classes=["ff-doc-remove"],
+                                )
+                            chat_doc_help = gr.Markdown(
+                                LANG["en"]["chat_doc_help"],
+                                elem_classes=["ff-doc-help"],
+                            )
 
                 for trigger in (send.click, message.submit):
                     trigger(
                         chat_reply,
                         inputs=[lang, message, chatbot, chat_file],
                         outputs=[chatbot, message, chat_file],
+                    ).then(
+                        file_status,
+                        inputs=[lang, chat_file],
+                        outputs=[chat_file_status, chat_file_remove],
                     )
+                chat_file.upload(
+                    file_status,
+                    inputs=[lang, chat_file],
+                    outputs=[chat_file_status, chat_file_remove],
+                )
+                chat_file_remove.click(
+                    clear_file,
+                    inputs=lang,
+                    outputs=[chat_file, chat_file_status, chat_file_remove],
+                )
+                chat_clear.click(
+                    clear_chat,
+                    inputs=None,
+                    outputs=[chatbot, message, chat_file],
+                ).then(
+                    file_status,
+                    inputs=[lang, chat_file],
+                    outputs=[chat_file_status, chat_file_remove],
+                )
             with gr.Tab("Pipeline"):
-                pipeline_intro = gr.Markdown(LANG["en"]["pipeline_intro"])
-                with gr.Row():
-                    pipeline_password = gr.Textbox(
-                        label=LANG["en"]["pipeline_password"], type="password")
-                    pipeline_limit = gr.Textbox(label=LANG["en"]["pipeline_limit"])
-                with gr.Row():
-                    ingest_button = gr.Button(LANG["en"]["pipeline_ingest"],
-                                              variant="primary")
-                    embed_button = gr.Button(LANG["en"]["pipeline_embed"],
-                                             variant="primary")
-                    refresh_button = gr.Button(LANG["en"]["pipeline_refresh"])
-                ingest_warning = gr.Markdown(visible=False)
-                confirm_button = gr.Button(LANG["en"]["pipeline_confirm"], visible=False)
-                pipeline_out = gr.Markdown()
+                pipeline_title = gr.Markdown(
+                    LANG["en"]["pipeline_title"],
+                    elem_classes=["ff-pipeline-title"],
+                )
+                pipeline_intro = gr.Markdown(
+                    LANG["en"]["pipeline_intro"],
+                    elem_classes=["ff-pipeline-intro"],
+                )
+                with gr.Group(elem_classes=["ff-pipeline-card"]):
+                    pipeline_settings_title = gr.Markdown(
+                        LANG["en"]["pipeline_settings_title"],
+                        elem_classes=["ff-pipeline-card-title"],
+                    )
+                    pipeline_settings_info = gr.Markdown(
+                        LANG["en"]["pipeline_settings_info"],
+                        elem_classes=["ff-pipeline-settings-info"],
+                    )
+                    with gr.Row(elem_classes=["ff-pipeline-settings-fields"]):
+                        pipeline_password = gr.Textbox(
+                            label=LANG["en"]["pipeline_password"], type="password")
+                        pipeline_limit = gr.Textbox(
+                            label=LANG["en"]["pipeline_limit"])
+
+                with gr.Column(elem_classes=["ff-pipeline-actions"]):
+                    with gr.Group(elem_classes=["ff-pipeline-card"]):
+                        pipeline_ingest_title = gr.Markdown(
+                            LANG["en"]["pipeline_ingest_title"],
+                            elem_classes=["ff-pipeline-card-title"],
+                        )
+                        pipeline_ingest_description = gr.Markdown(
+                            LANG["en"]["pipeline_ingest_description"],
+                            elem_classes=["ff-pipeline-card-description"],
+                        )
+                        ingest_button = gr.Button(
+                            LANG["en"]["pipeline_ingest"],
+                            variant="primary",
+                            elem_classes=["ff-pipeline-action-button"],
+                        )
+                        ingest_warning = gr.Markdown(
+                            visible=False,
+                            elem_classes=["ff-pipeline-warning"],
+                        )
+                        confirm_button = gr.Button(
+                            LANG["en"]["pipeline_confirm"],
+                            variant="primary",
+                            visible=False,
+                            elem_classes=["ff-pipeline-confirm"],
+                        )
+
+                    with gr.Group(elem_classes=["ff-pipeline-card"]):
+                        pipeline_embed_title = gr.Markdown(
+                            LANG["en"]["pipeline_embed_title"],
+                            elem_classes=["ff-pipeline-card-title"],
+                        )
+                        pipeline_embed_description = gr.Markdown(
+                            LANG["en"]["pipeline_embed_description"],
+                            elem_classes=["ff-pipeline-card-description"],
+                        )
+                        embed_button = gr.Button(
+                            LANG["en"]["pipeline_embed"],
+                            variant="secondary",
+                            elem_classes=["ff-pipeline-action-button"],
+                        )
+
+                with gr.Group(elem_classes=["ff-pipeline-card"]):
+                    with gr.Row(elem_classes=["ff-pipeline-status-row"]):
+                        pipeline_status_title = gr.Markdown(
+                            LANG["en"]["pipeline_status_title"],
+                            elem_classes=["ff-pipeline-card-title"],
+                            scale=4,
+                        )
+                        refresh_button = gr.Button(
+                            LANG["en"]["pipeline_refresh"],
+                            variant="secondary",
+                            scale=1,
+                            min_width=140,
+                        )
+                    pipeline_status_description = gr.Markdown(
+                        LANG["en"]["pipeline_status_description"],
+                        elem_classes=["ff-pipeline-status-description"],
+                    )
+                    pipeline_out = gr.Markdown(elem_classes=["ff-pipeline-output"])
 
                 ingest_button.click(warn_ingest, inputs=lang,
                                     outputs=[ingest_warning, confirm_button])
@@ -300,8 +478,9 @@ def build_ui():
                                    outputs=pipeline_out)
                 refresh_button.click(pipeline_report, inputs=lang, outputs=pipeline_out)
 
-        def translate(code):
+        def translate(code, file=None, theme="dark"):
             t = LANG[code]
+            status, remove = _file_status(t, file)
             return (
                 gr.update(value=t["title"]),
                 gr.update(value=t["subtitle"]),
@@ -312,17 +491,39 @@ def build_ui():
                 gr.update(label=t["open"]),
                 gr.update(value=t["note"]),
                 gr.update(value=t["button"]),
-                gr.update(label=t["output"]),
+                gr.update(value=t["chat_title"]),
+                gr.update(value=t["chat_clear"]),
+                gr.update(value=t["chat_doc_title"]),
+                gr.update(value=t["chat_doc_subtitle"]),
+                gr.update(value=t["chat_doc_help"]),
                 gr.update(value=t["chat_intro"]),
                 gr.update(placeholder=t["chat_placeholder"]),
                 gr.update(value=t["chat_send"]),
-                gr.update(label=t["file_label"]),
-                gr.update(label=t["file_label"]),
+                gr.update(label=t["chat_upload"]),
+                gr.update(value=status),
+                remove,
+                gr.update(
+                    label=t["theme_label"],
+                    choices=[
+                        (t["theme_light"], "light"),
+                        (t["theme_dark"], "dark"),
+                    ],
+                    value=theme,
+                ),
+                gr.update(value=t["pipeline_title"]),
                 gr.update(value=t["pipeline_intro"]),
+                gr.update(value=t["pipeline_settings_title"]),
+                gr.update(value=t["pipeline_settings_info"]),
                 gr.update(label=t["pipeline_password"]),
                 gr.update(label=t["pipeline_limit"]),
+                gr.update(value=t["pipeline_ingest_title"]),
+                gr.update(value=t["pipeline_ingest_description"]),
                 gr.update(value=t["pipeline_ingest"]),
+                gr.update(value=t["pipeline_embed_title"]),
+                gr.update(value=t["pipeline_embed_description"]),
                 gr.update(value=t["pipeline_embed"]),
+                gr.update(value=t["pipeline_status_title"]),
+                gr.update(value=t["pipeline_status_description"]),
                 gr.update(value=t["pipeline_refresh"]),
                 gr.update(value=t["pipeline_warning"]),
                 gr.update(value=t["pipeline_confirm"]),
@@ -330,12 +531,44 @@ def build_ui():
 
         lang.change(
             translate,
-            inputs=lang,
+            inputs=[lang, chat_file, theme_mode],
             outputs=[title, subtitle, country, sector, beneficiary, funding_type,
-                     only_open, note, button, output, chat_intro, message, send,
-                     search_file, chat_file, pipeline_intro, pipeline_password,
-                     pipeline_limit, ingest_button, embed_button, refresh_button,
-                     ingest_warning, confirm_button],
+                     only_open, note, button, chat_title, chat_clear, chat_doc_title,
+                     chat_doc_subtitle, chat_doc_help, chat_intro, message, send,
+                     chat_file, chat_file_status, chat_file_remove, theme_mode,
+                     pipeline_title, pipeline_intro, pipeline_settings_title,
+                     pipeline_settings_info, pipeline_password, pipeline_limit,
+                     pipeline_ingest_title,
+                     pipeline_ingest_description, ingest_button, pipeline_embed_title,
+                     pipeline_embed_description, embed_button, pipeline_status_title,
+                     pipeline_status_description, refresh_button, ingest_warning,
+                     confirm_button],
+        )
+        theme_mode.change(
+            fn=None,
+            inputs=theme_mode,
+            outputs=None,
+            js=(
+                "(mode) => {"
+                "const dark = mode === 'dark';"
+                "document.body.classList.toggle('dark', dark);"
+                "document.body.classList.toggle('ff-theme-dark', dark);"
+                "document.body.classList.toggle('ff-theme-light', !dark);"
+                "return [];"
+                "}"
+            ),
+        )
+        demo.load(
+            fn=None,
+            inputs=None,
+            outputs=None,
+            js=(
+                "() => {"
+                "document.body.classList.remove('ff-theme-light');"
+                "document.body.classList.add('dark', 'ff-theme-dark');"
+                "return [];"
+                "}"
+            ),
         )
     return demo
 

@@ -3,6 +3,9 @@
 LANG = {
     "en": {
         "title": "## Funding Finder",
+        "theme_label": "Color theme",
+        "theme_light": "☀ Light",
+        "theme_dark": "☾ Dark",
         "subtitle": "Public grants, loans and guarantees for companies, freelancers and "
                     "non-profits in Spain, France and the EU. Every answer is grounded in "
                     "the call descriptions stored in the index.",
@@ -13,6 +16,15 @@ LANG = {
         "open": "Only open calls",
         "button": "Find funding",
         "output": "Suggested opportunities",
+        "searching": "Searching…",
+        "results_found": "{n} opportunities found",
+        "funder_label": "Funder",
+        "deadline_label": "Deadline",
+        "amount_label": "Amount",
+        "open_badge": "Open",
+        "closed_badge": "Closed",
+        "view_call": "View call",
+        "untitled": "Untitled call",
         "any": "Any",
         "note": "EU programmes carry no open/closed flag, so *Only open calls* is "
                 "skipped when you pick EU.",
@@ -23,23 +35,43 @@ LANG = {
                      "try again in a minute.",
         "empty": "The model returned an empty answer.",
         "answer_in": "English",
+        "chat_title": "## Ask the funding advisor",
         "chat_intro": "Ask anything about public funding. Answers come only from the "
-                      "call descriptions in the index; the dropdown filters do not apply here.",
+                      "call descriptions in the index; the dropdown filters do not apply "
+                      "here and each question is answered independently.",
         "chat_placeholder": "e.g. grants to open a bakery in Lyon",
         "chat_send": "Send",
-        "file_label": "Attach a PDF or .txt (optional)",
+        "chat_clear": "Clear conversation",
+        "chat_doc_title": "### 📄 Analyze a document",
+        "chat_doc_subtitle": "Optional · PDF or TXT · up to 5 MB",
+        "chat_doc_help": "The file is summarized into a search query and is not stored. "
+                         "Scanned PDFs need OCR and will not work.",
+        "chat_no_file": "No document attached.",
+        "chat_selected_file": "Document ready to analyze.",
+        "chat_upload": "📄 Drop a file or click to browse",
+        "chat_remove": "Remove",
         "file_too_big": "That file is larger than 5 MB.",
         "file_empty": "I could not find any text in that file. Scanned PDFs need OCR, "
                       "which this demo does not have.",
         "file_error": "I could not read that file ({err}). Try another one.",
         "chat_file_message": "Analyse this document.",
-        "pipeline_intro": "Rebuild the corpus (ingestion). It runs on GitHub Actions and, "
-                          "when it succeeds, rebuilds the search index automatically; use "
-                          "Run embeddings only to reindex without ingesting. A full run "
-                          "takes minutes to a few hours and keeps going if you close the "
-                          "page. Afterwards restart the Space to load the new index.",
+        "pipeline_title": "## Data pipeline",
+        "pipeline_intro": "Refresh funding data and rebuild the search index. Runs continue "
+                          "in GitHub Actions if you leave this page. Restart the Space after "
+                          "the workflows finish to load the latest index.",
+        "pipeline_settings_title": "Run settings",
+        "pipeline_settings_info": "These settings apply to both actions. Leave the record "
+                                 "limit empty to process everything.",
         "pipeline_password": "Pipeline password",
-        "pipeline_limit": "Max records (empty = all)",
+        "pipeline_limit": "Max records",
+        "pipeline_ingest_title": "Ingest and rebuild index",
+        "pipeline_ingest_description": "Fetch the latest funding calls. The search index is "
+                                       "rebuilt automatically when ingestion finishes.",
+        "pipeline_embed_title": "Rebuild embeddings",
+        "pipeline_embed_description": "Update the search index from existing records without "
+                                      "fetching new calls.",
+        "pipeline_status_title": "Workflow status",
+        "pipeline_status_description": "Recent GitHub Actions runs for ingestion and embeddings.",
         "pipeline_ingest": "Run ingestion",
         "pipeline_embed": "Run embeddings",
         "pipeline_refresh": "Refresh status",
@@ -57,6 +89,9 @@ LANG = {
     },
     "fr": {
         "title": "## Funding Finder",
+        "theme_label": "Thème de couleur",
+        "theme_light": "☀ Clair",
+        "theme_dark": "☾ Sombre",
         "subtitle": "Subventions, prêts et garanties publics pour les entreprises, les "
                     "indépendants et les associations en Espagne, en France et dans l'UE. "
                     "Chaque réponse s'appuie sur les descriptions d'appels stockées dans l'index.",
@@ -67,6 +102,15 @@ LANG = {
         "open": "Appels ouverts uniquement",
         "button": "Trouver des financements",
         "output": "Opportunités suggérées",
+        "searching": "Recherche…",
+        "results_found": "{n} opportunités trouvées",
+        "funder_label": "Financeur",
+        "deadline_label": "Date limite",
+        "amount_label": "Montant",
+        "open_badge": "Ouvert",
+        "closed_badge": "Clôturé",
+        "view_call": "Voir l'appel",
+        "untitled": "Appel sans titre",
         "any": "Tous",
         "note": "Les programmes de l'UE n'ont pas d'indicateur ouvert/fermé : "
                 "*Appels ouverts uniquement* est ignoré si vous choisissez UE.",
@@ -77,25 +121,48 @@ LANG = {
                      "réessayez dans une minute.",
         "empty": "Le modèle a renvoyé une réponse vide.",
         "answer_in": "French",
+        "chat_title": "## Demandez au conseiller en financements",
         "chat_intro": "Posez n'importe quelle question sur les financements publics. Les "
                       "réponses viennent uniquement des descriptions d'appels de l'index ; "
-                      "les filtres des listes déroulantes ne s'appliquent pas ici.",
+                      "les filtres des listes déroulantes ne s'appliquent pas ici et chaque "
+                      "question reçoit une réponse indépendante.",
         "chat_placeholder": "ex. subventions pour ouvrir une boulangerie à Lyon",
         "chat_send": "Envoyer",
-        "file_label": "Joindre un PDF ou un .txt (facultatif)",
+        "chat_clear": "Effacer la conversation",
+        "chat_doc_title": "### 📄 Analyser un document",
+        "chat_doc_subtitle": "Facultatif · PDF ou TXT · 5 Mo max",
+        "chat_doc_help": "Le fichier est résumé en une requête de recherche et n'est pas "
+                         "conservé. Les PDF scannés nécessitent un OCR et ne "
+                         "fonctionneront pas.",
+        "chat_no_file": "Aucun document joint.",
+        "chat_selected_file": "Document prêt pour l'analyse.",
+        "chat_upload": "📄 Déposez un fichier ou cliquez pour parcourir",
+        "chat_remove": "Retirer",
         "file_too_big": "Ce fichier dépasse 5 Mo.",
         "file_empty": "Je n'ai trouvé aucun texte dans ce fichier. Les PDF scannés "
                       "nécessitent un OCR, dont cette démo ne dispose pas.",
         "file_error": "Je n'ai pas pu lire ce fichier ({err}). Essayez-en un autre.",
         "chat_file_message": "Analyse ce document.",
-        "pipeline_intro": "Reconstruisez le corpus (ingestion). Il tourne sur GitHub Actions "
-                          "et, en cas de succès, reconstruit l'index de recherche "
-                          "automatiquement ; utilisez Lancer les embeddings uniquement pour "
-                          "réindexer sans ingérer. Une exécution complète prend de quelques "
-                          "minutes à quelques heures et continue si vous fermez la page. "
-                          "Redémarrez ensuite le Space pour charger le nouvel index.",
+        "pipeline_title": "## Pipeline de données",
+        "pipeline_intro": "Actualisez les données de financement et reconstruisez l'index de "
+                          "recherche. Les exécutions continuent dans GitHub Actions si vous "
+                          "quittez cette page. Redémarrez le Space une fois les workflows "
+                          "terminés pour charger le dernier index.",
+        "pipeline_settings_title": "Paramètres d'exécution",
+        "pipeline_settings_info": "Ces paramètres s'appliquent aux deux actions. Laissez la "
+                                  "limite vide pour tout traiter.",
         "pipeline_password": "Mot de passe du pipeline",
-        "pipeline_limit": "Nombre maximum d'enregistrements (vide = tout)",
+        "pipeline_limit": "Nombre max. d'enregistrements",
+        "pipeline_ingest_title": "Ingestion et reconstruction de l'index",
+        "pipeline_ingest_description": "Récupère les derniers appels de financement. L'index "
+                                       "de recherche est reconstruit automatiquement à la fin "
+                                       "de l'ingestion.",
+        "pipeline_embed_title": "Reconstruire les embeddings",
+        "pipeline_embed_description": "Met à jour l'index à partir des données existantes, "
+                                      "sans récupérer de nouveaux appels.",
+        "pipeline_status_title": "État des workflows",
+        "pipeline_status_description": "Exécutions récentes GitHub Actions pour l'ingestion "
+                                       "et les embeddings.",
         "pipeline_ingest": "Lancer l'ingestion",
         "pipeline_embed": "Lancer les embeddings",
         "pipeline_refresh": "Actualiser le statut",
