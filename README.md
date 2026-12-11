@@ -5,6 +5,20 @@
 
 ---
 
+## Start here
+
+- **Submission tracker (Spanish):** [`docs/documentation/README.md`](docs/documentation/README.md) — status, owners and what is still missing.
+- **Architecture:** [`docs/documentation/ARCHITECTURE.md`](docs/documentation/ARCHITECTURE.md) — verified pipeline, human checkpoint, RAG and known risks.
+- **Setup and local usage:** [`docs/documentation/SETUP.md`](docs/documentation/SETUP.md) — headless CLI, tests and optional RAG.
+- **AI disclosure and responsible AI:** [`docs/documentation/AI_DISCLOSURE.md`](docs/documentation/AI_DISCLOSURE.md) — models, providers, gaps and pending measurements.
+- **RAG layer:** [`docs/rag.md`](docs/rag.md) — index build, retrieval and cost control.
+
+> **Status note.** Sections 1–14 describe the product vision and may include intended
+> behaviour. For what the code actually implements, use the technical docs above. In
+> particular, the shipped interface is the Gradio Space (`app.py`), not Streamlit.
+
+---
+
 ## Table of Contents
 
 1. [Overview](#1-overview)
@@ -178,7 +192,9 @@ pip install -r requirements.txt
 This iteration ships the headless pipeline: the run pauses at the human
 checkpoint, human decisions are submitted programmatically, and the final
 report is exported as Markdown and JSON. The Streamlit UI is not part of this
-iteration; `python scripts/smoke_test.py` exercises the same flow end to end.
+iteration; the deployed interface is the Gradio Space (`app.py`), which needs
+files and secrets not included here. `python scripts/smoke_test.py` exercises
+the same pipeline end to end.
 
 ### Headless check
 
@@ -203,7 +219,7 @@ BM25). Embeddings and answers run on free OpenRouter models by default
 
 ```bash
 python -m src.rag.cli ingest --limit 200     # quick validation
-python -m src.rag.cli ingest --rebuild       # full corpus (~21k rows, ~31k chunks)
+python -m src.rag.cli ingest --rebuild       # full corpus (~21k rows; chunk count varies by build)
 python -m src.rag.cli ask "¿Hay ayudas para una startup de IA?"
 python -m src.rag.cli stats                  # chunks, model, age, staleness
 python -m src.rag.cli doctor                 # index + freshness + LLM checks
@@ -215,6 +231,11 @@ python scripts/rag_eval.py --unit-only       # reproducible eval, no model/netwo
 Free-tier requests are shared: ~50/day for the whole RAG (one full ingest is
 ~31), 1,000/day after a $10 top-up. If the answer model is rate-limited, `ask`
 returns the grounded extractive answer instead of failing.
+
+> **Verify before submission.** Free-tier limits and plan terms change. Check the
+> current limits on the provider page, and confirm that every key used at runtime is on
+> a free plan or a zero-spend limit. See
+> [`docs/documentation/AI_DISCLOSURE.md`](docs/documentation/AI_DISCLOSURE.md).
 
 The agent now optimises its LLM usage locally: query embeddings are reused
 across filter relaxations, extraction and matching are cached per opportunity
