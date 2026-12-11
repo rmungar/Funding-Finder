@@ -12,6 +12,7 @@ dotenv
 sentence-transformers>=5,<6
 torch>=2.4
 chromadb>=1.5,<2
+pypdf>=5,<7
 rank-bm25>=0.2.2
 pyarrow>=16
 huggingface_hub>=0.34

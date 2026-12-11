@@ -9,6 +9,11 @@ on:
         description: "Máximo de registros (vacío = corpus completo)"
         required: false
         default: ""
+  # La ingesta semanal publica un parquet nuevo: reindexar justo después evita
+  # que el Space sirva un corpus viejo hasta la siguiente ejecución manual.
+  workflow_run:
+    workflows: ["Funding weekly"]
+    types: [completed]
 
 concurrency:
   group: rag-index
@@ -19,6 +24,7 @@ permissions:
 
 jobs:
   index:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
