@@ -1,0 +1,17 @@
+flowchart LR
+    subgraph Data["Data plane (batch, offline)"]
+        A["Public sources<br/>BDNS · EU · France"] --> B["Ingestion<br/>run_weekly.py · src/extraction"]
+        B --> C["DuckDB<br/>data/funding.duckdb"]
+        C --> D["dbt marts<br/>dim_opportunity"]
+        D --> E["Published parquet<br/>HF dataset"]
+        E --> F["RAG index build<br/>src/rag/ingest.py"]
+    end
+
+    subgraph Agent["Agent plane (runtime)"]
+        G["Founder profile"] --> H["Pipeline<br/>agent/pipeline.py"]
+        F --> H
+        H --> I["Human checkpoint<br/>checkpoint_1"]
+        I --> J["Report<br/>Markdown + JSON"]
+    end
+
+    F -.->|retrieved chunks| H

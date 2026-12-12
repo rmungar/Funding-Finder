@@ -4,7 +4,7 @@
 **Fecha límite de envío:** 18 de diciembre de 2026, 17:00 CET
 **Última actualización:** 12 de diciembre de 2026
 **Rama de trabajo:** `main`
-**Estado general:** documentación técnica base creada y verificada; entregables de producto, medición y video todavía pendientes.
+**Estado general:** documentación técnica base creada y verificada, medición real cerrada; quedan entregables de producto (página y video) y datos externos (plan, sesgos, privacidad).
 
 > Este es el único documento en español del paquete de entrega
 > (`docs/documentation/`). Los documentos de arquitectura, instalación y divulgación
@@ -49,9 +49,17 @@
   contradicción, todo lo demás `unclear`.
 - Capa RAG con Chroma + BM25, embeddings remotos o locales, cachés y `doctor`.
 - CLI reproducible: `run`, `resume`, `doctor`.
-- Tests: `python -m pytest -q` → **79 passed**.
+- Tests: `python -m pytest -q` → **84 passed**.
 - Smoke test: `python scripts/smoke_test.py` → **Walking skeleton OK**.
 - Documentación técnica nueva: arquitectura, instalación y divulgación de IA.
+- Diagramas Mermaid exportados a SVG y PNG (12 dic) en
+  [`docs/documentation/diagrams/`](diagrams/).
+- Medición real de una ejecución completa (12 dic): 26 peticiones, 106.461 tokens,
+  0,00 USD y 329,5 s con caché frío; evidencia en
+  [`docs/documentation/measurements/`](measurements/).
+- Bug de importación de `agent/llm.py` corregido y suite en verde (84 tests, smoke test OK).
+- Modelo gratuito caducado (`particle-1:free`) sustituido por
+  `muse-ember-1.1:free` + fallback `nemotron-3.5-super-vl:free`.
 - Limpieza de documentación (12 dic): índice en [`docs/README.md`](../README.md),
   cifras del índice fechadas y referencia al modelo de pago eliminada de la
   documentación pública.
@@ -59,11 +67,11 @@
 ### Lo que falta para poder enviar
 
 - Verificar planes gratuitos y modelo real usado en la demo.
-- Medir llamadas, tokens y tiempo ahorrado con una ejecución real.
+- Medir el tiempo manual “antes” para el informe de tiempo ahorrado (el “después” ya está medido: 329,5 s).
 - Grabar el video de 3 minutos mostrando el checkpoint humano.
 - Completar la página de Devpost y la sección de criterio humano.
 - Revisar secretos; las referencias públicas a modelos de pago ya se limpiaron (12 dic).
-- Corregir el bug de importación de `agent/llm.py` antes de medir.
+- Verificar que el modelo gratuito documentado sigue disponible (12 dic: `particle-1:free` ya no es gratuito; sustituido por `muse-ember-1.1:free` con fallback `nemotron-3.5-super-vl:free`).
 
 ---
 
@@ -73,21 +81,22 @@
 |---|---|---|---|---|
 | Arquitectura técnica | `DONE` | [`docs/documentation/ARCHITECTURE.md`](ARCHITECTURE.md) | Integrante 2 | Revisión final del equipo; exportar el diagrama Mermaid a imagen para Devpost. |
 | Guía de instalación y uso | `DONE` | [`docs/documentation/SETUP.md`](SETUP.md) | Integrante 2 | Probar en una máquina limpia si hay tiempo. |
-| Divulgación de IA | `IN PROGRESS` | [`docs/documentation/AI_DISCLOSURE.md`](AI_DISCLOSURE.md) | Integrante 2 | Verificar planes, modelo real, llamadas/tokens medidos y corregir el bug de importación. |
+| Divulgación de IA | `IN PROGRESS` | [`docs/documentation/AI_DISCLOSURE.md`](AI_DISCLOSURE.md) | Integrante 2 | Versión limpia con medición real (12 dic); faltan la confirmación de plan y cerrar privacidad/sesgos, que se siguen en §5. |
+| Medición de llamadas y tokens | `DONE` | [`docs/documentation/measurements/`](measurements/) | Integrante 2 | Run `caf433b5`: 26 peticiones, 106.461 tokens, 0,00 USD, 329,5 s, `extraction_status=ok`. Reproducible con `measure_run.py`. |
 | Tracker de documentación | `DONE` | `docs/documentation/README.md` | Ambos | Mantenerlo actualizado hasta el envío. |
 | README raíz | `NEEDS REVIEW` | [`README.md`](../../README.md) | Integrante 1 | Revisar afirmaciones aspiracionales y enlazar los documentos nuevos. |
-| Diagrama de arquitectura (entrega) | `IN PROGRESS` | `docs/documentation/ARCHITECTURE.md` (Mermaid) | Integrante 1 | Exportar a PNG/SVG y subirlo a Devpost con leyenda legible. |
+| Diagrama de arquitectura (entrega) | `IN PROGRESS` | [`docs/documentation/ARCHITECTURE.md`](ARCHITECTURE.md) + [`diagrams/`](diagrams/) | Integrante 1 | PNG/SVG exportados (12 dic); falta subirlos a Devpost con leyenda legible. |
 | Página del proyecto (inglés) | `TODO` | — | Integrante 1 | Redactar problema, solución, cómo funciona y valor para el fundador. |
 | Video demo (máx. 3 min) | `TODO` | — | Integrante 1 | Guion, grabación y subida a YouTube/Vimeo; debe mostrar el checkpoint humano. |
 | Acceso para pruebas | `EXTERNAL` | Space de Hugging Face | Integrante 2 | Confirmar URL pública, que el Space funcione sin cuenta y que los jueces puedan probarlo gratis. |
 | Repositorio público | `NEEDS REVIEW` | repo de GitHub | Ambos | Confirmar que es público, sin secretos y con instrucciones que funcionan. |
-| Informe de tiempo ahorrado | `TODO` | — | Integrante 1 + Integrante 2 | Medir el “antes” manual y el “después” con el agente; mostrar método y muestra. |
-| Sección de criterio humano | `IN PROGRESS` | [`docs/documentation/AI_DISCLOSURE.md` §4](AI_DISCLOSURE.md#4-human-judgment-section) | Integrante 1 | Convertir el borrador en texto de producto, con ejemplos reales de decisiones. |
-| Sección de IA responsable | `IN PROGRESS` | [`docs/documentation/AI_DISCLOSURE.md` §5](AI_DISCLOSURE.md#5-responsible-ai-section) | Integrante 2 | Datos, privacidad, sesgos y fallos con evidencia; falta la revisión de sesgo. |
+| Informe de tiempo ahorrado | `IN PROGRESS` | [`docs/documentation/measurements/`](measurements/) + documento del informe | Integrante 1 + Integrante 2 | “Después” medido (329,5 s); falta el “antes” manual con método y muestra. |
+| Sección de criterio humano | `NEEDS REVIEW` | [`docs/documentation/AI_DISCLOSURE.md` §4](AI_DISCLOSURE.md#4-human-judgment-section) | Integrante 1 | Texto final escrito; falta revisión de producto y ejemplos reales de decisiones. |
+| Sección de IA responsable | `NEEDS REVIEW` | [`docs/documentation/AI_DISCLOSURE.md` §5](AI_DISCLOSURE.md#5-responsible-ai-section) | Integrante 2 | Datos, privacidad, límites, sesgos y fallos escritos; faltan política de retención y revisión de sesgo. |
 | Registro de uso de IA | `NEEDS REVIEW` | [`docs/ai_log.md`](../ai_log.md), [`docs/AI Manifest.md`](../AI%20Manifest.md) | Integrante 1 | Filas y fechas ordenadas y manifiesto completado (12 dic); falta la revisión final de que no falte ninguna herramienta. |
 | Limpieza de secretos | `TODO` | repo + video | Integrante 2 | Escanear repo, historial reciente, capturas y video. |
 | Verificación de plan gratuito | `TODO` | — | Integrante 2 | Confirmar que todas las claves usadas en runtime son gratuitas o tienen límite de gasto cero. |
-| Corrección del bug de `agent/llm.py` | `TODO` | `agent/llm.py` | Integrante 2 | Quitar la llamada al importar y el `sys.exit` de importación antes de medir tokens. |
+| Corrección del bug de `agent/llm.py` | `DONE` | `agent/llm.py` | Integrante 2 | Eliminados el `sys.exit` de importación, el cliente global y la llamada de chat al importar (12 dic); verificado con `py_compile` y la ejecución de medición. |
 
 ---
 
@@ -119,7 +128,7 @@ Responsabilidades:
 
 - Medir llamadas, tokens y tiempo de ejecución con una corrida real.
 - Verificar planes gratuitos, cuotas y modelo real usado.
-- Corregir el bug de importación de `agent/llm.py` antes de cualquier medición.
+- Corregir el bug de importación de `agent/llm.py` antes de cualquier medición (`DONE`, 12 dic).
 - Ejecutar y documentar la revisión de sesgos y los casos de fallo.
 - Revisar privacidad: qué datos salen al proveedor y qué se guarda localmente.
 - Mantener tests, CI y la reproducibilidad del setup.
@@ -144,17 +153,15 @@ Entregables principales:
 
 | Dato que falta | Para qué se necesita | Quién lo aporta | Dónde se registrará |
 |---|---|---|---|
-| Plan real y cuota de cada clave | Divulgación de IA / acceso equitativo | Integrante 2 | `docs/documentation/AI_DISCLOSURE.md` §2 y §6 |
-| Modelo real usado en la demo | Divulgación de IA | Integrante 1 | `docs/documentation/AI_DISCLOSURE.md` §2 |
-| Llamadas y tokens por ejecución | Divulgación de IA | Integrante 2 | `usage` del run JSON + `docs/documentation/AI_DISCLOSURE.md` §2.4 |
+| Plan real y cuota de cada clave | Divulgación de IA / acceso equitativo | Integrante 2 | `docs/documentation/AI_DISCLOSURE.md` §1.1 y §6 |
+| Modelo real usado en la demo final | Divulgación de IA | Integrante 1 | `docs/documentation/AI_DISCLOSURE.md` §1 |
 | Tiempo manual “antes” | Informe de tiempo ahorrado | Integrante 1 | Documento del informe |
-| Tiempo con el agente “después” | Informe de tiempo ahorrado | Integrante 2 | Documento del informe |
 | Número y perfil de personas de prueba | Informe de tiempo ahorrado / IA responsable | Ambos | Documento del informe |
 | Licencias y cadencia de las fuentes | IA responsable | Integrante 1 | `docs/documentation/AI_DISCLOSURE.md` §5.1 |
 | Política de retención del proveedor | Privacidad | Integrante 2 | `docs/documentation/AI_DISCLOSURE.md` §5.2 |
 | Resultado de la revisión de sesgos | IA responsable | Integrante 2 | `docs/documentation/AI_DISCLOSURE.md` §5.4 |
 | Confirmación de que el modelo de pago no se usó | Cumplimiento del reto | Integrante 2 | `docs/documentation/AI_DISCLOSURE.md` §6 |
-| URL pública del Space | Acceso para pruebas | Integrante 2 | Devpost + README |
+| URL pública del Space y su secreto de modelo | Acceso para pruebas | Integrante 2 | Devpost + README |
 
 ---
 
@@ -162,12 +169,12 @@ Entregables principales:
 
 | Criterio | Peso | Evidencia actual | Riesgo / qué falta |
 |---|---:|---|---|
-| Valor de negocio y tiempo ahorrado | 25% | El agente automatiza búsqueda, extracción y checklist; el flujo es real y reproducible. | **Alto:** todavía no hay medición del “antes/después”. Sin números honestos, este criterio queda débil. |
+| Valor de negocio y tiempo ahorrado | 25% | El agente automatiza búsqueda, extracción y checklist; una ejecución completa está medida (329,5 s, 26 peticiones, 106.461 tokens). | **Medio:** el “después” está medido; falta el “antes” manual para calcular el ahorro. |
 | Criterio humano | 20% | Checkpoint real con 5 acciones, decisiones persistidas y reglas que impiden afirmar elegibilidad. | **Medio:** el CLI auto-confirma por defecto; hay que demostrar en el video una revisión humana real. |
-| Diseño y fiabilidad del agente | 20% | Pipeline explícito, estados guardados, fallbacks, tests (79) y smoke test. | **Medio-alto:** el bug de importación de `agent/llm.py` puede romper imports y añade una llamada no contabilizada. |
+| Diseño y fiabilidad del agente | 20% | Pipeline explícito, estados guardados, fallbacks, tests (84) y smoke test. | **Medio:** el bug de importación de `agent/llm.py` ya está corregido; suite (84) y smoke test en verde (12 dic). Falta probar el Space. |
 | Frugalidad y acceso | 15% | Uso de modelos gratuitos documentado, cachés, matching por lotes y embeddings locales opcionales. | **Alto:** falta verificar planes/cuotas; la referencia pública al modelo de pago ya se eliminó (12 dic), pero falta confirmar que nunca se usó en una demo. |
 | Experiencia de usuario | 10% | CLI claro; el Space de Gradio existe pero no es reproducible desde este repo. | **Medio:** falta probar el Space como juez y documentar el flujo visual. |
-| Documentación e IA responsable | 10% | Arquitectura, setup y divulgación creados; tracker en español. | **Medio:** faltan mediciones, privacidad, sesgos y limpieza de referencias de pago. |
+| Documentación e IA responsable | 10% | Arquitectura, setup, divulgación y medición creados; tracker en español. | **Medio:** faltan privacidad/retención, revisión de sesgos y confirmar el plan gratuito. |
 
 > Estos riesgos son cualitativos. No son una puntuación estimada ni una predicción del
 > jurado.
@@ -197,12 +204,12 @@ Entregables principales:
 ### Medición y cumplimiento
 
 - [ ] Tiempo “antes” medido con un método explicado.
-- [ ] Tiempo “después” medido con una ejecución real.
-- [ ] Llamadas y tokens por ejecución medidos y adjuntos.
+- [x] Tiempo “después” medido con una ejecución real (329,5 s).
+- [x] Llamadas y tokens por ejecución medidos y adjuntos ([`measurements/`](measurements/)).
 - [ ] Plan gratuito verificado para todas las claves de runtime.
 - [x] Referencia a `openrouter/openai/gpt-4o-mini` eliminada de la documentación pública (12 dic).
 - [ ] Confirmado con el equipo que el modelo de pago nunca se usó en una demo o ejecución evaluada.
-- [ ] Bug de importación de `agent/llm.py` corregido o divulgado.
+- [x] Bug de importación de `agent/llm.py` corregido (12 dic).
 - [ ] Revisión de sesgos documentada.
 - [ ] Privacidad y retención de datos documentadas.
 - [ ] Sin claves, tokens ni perfiles privados en repo, docs, capturas o video.

@@ -1,174 +1,159 @@
 # AI Disclosure and Responsible AI — Funding Finder
 
-> **Status: draft for submission, with explicit gaps.** This document lists only models,
-> providers and tools that can be verified from the repository or from the team’s AI log.
-> It does **not** invent token counts, cost savings, plan details or compliance claims.
-> Every unresolved item is marked `TODO` with the person who must provide it.
->
-> Related documents: [`docs/README.md`](../README.md) (documentation index),
-> [`docs/documentation/README.md`](README.md) (Spanish tracker),
-> [`docs/documentation/ARCHITECTURE.md`](ARCHITECTURE.md), [`docs/documentation/SETUP.md`](SETUP.md),
-> [`docs/rag.md`](../rag.md), [`docs/ai_log.md`](../ai_log.md),
-> [`docs/AI Manifest.md`](../AI%20Manifest.md).
+Submission: **AI Agents for Founders Challenge — HETIC 2026**.
 
-## 1. Why this document exists
+This document declares every model, provider and tool that Funding Finder uses at
+runtime, the access plan, a **measured** calls-and-tokens figure for one full run, the
+AI-assisted build record, the human-judgment design, and the responsible-AI limits.
+Everything here is verifiable from the repository or from the evidence file
+[`measurements/2026-12-12-usage.json`](measurements/2026-12-12-usage.json).
 
-The **AI Agents for Founders Challenge — HETIC 2026** requires a declaration of:
+Related documents: [`docs/README.md`](../README.md) (documentation index, English),
+[`README.md`](README.md) (submission tracker, Spanish),
+[`ARCHITECTURE.md`](ARCHITECTURE.md), [`SETUP.md`](SETUP.md), [`../rag.md`](../rag.md),
+[`../ai_log.md`](../ai_log.md), [`../AI Manifest.md`](../AI%20Manifest.md).
 
-- every model, provider and tool used,
-- its role in the agent,
-- the plan used (free tier or open-weight),
-- an estimate of tokens or calls per run,
+## 1. Runtime models and providers
 
-plus a Responsible AI section covering data, privacy, limitations, bias and failure
-cases. This file covers the runtime agent, the AI-assisted build, and the known gaps.
+The runtime is provider-agnostic. [`agent/llm.py`](../../agent/llm.py) calls any
+OpenAI-compatible endpoint through **LiteLLM**. The documented default provider is
+**OpenRouter** (`https://openrouter.ai/api/v1`); `RAG_LLM_API_BASE` and
+`RAG_LLM_API_KEY` can point to another endpoint without code changes. Per-stage
+overrides (`RAG_EXTRACTION_MODEL`, `RAG_MATCHING_MODEL`, `RAG_ANSWER_MODEL`) inherit
+`RAG_LLM_MODEL` when unset; an explicitly empty value disables the model for that stage.
+`RAG_LLM_FALLBACK_MODEL` adds backup model ids tried after the primary is rate-limited.
 
-## 2. Runtime models and providers
-
-### 2.1 Provider abstraction
-
-The runtime is **provider-agnostic**:
-
-- [`agent/llm.py`](../../agent/llm.py) uses an OpenAI-compatible client through
-  **LiteLLM** conventions and reads configuration from `RAG_LLM_*`.
-- The documented default provider is **OpenRouter**, base URL
-  `https://openrouter.ai/api/v1`.
-- `RAG_LLM_API_BASE` and `RAG_LLM_API_KEY` can point to another OpenAI-compatible
-  endpoint without code changes.
-- Per-stage overrides exist: `RAG_EXTRACTION_MODEL`, `RAG_MATCHING_MODEL`,
-  `RAG_ANSWER_MODEL`. An unset variable inherits `RAG_LLM_MODEL`; an explicitly empty
-  value disables the model for that stage.
-- Optional fallback models are read from `RAG_LLM_FALLBACK_MODEL` or
-  `RAG_LLM_MODELS`.
-
-### 2.2 Models visible in the repository
-
-| Component | Provider / route | Identifier in code or docs | Role | Access type (declared) | Evidence |
+| Component | Provider | Model id | Role | Access type (declared) | Evidence |
 |---|---|---|---|---|---|
-| Chat model (extraction, matching, RAG answer) | OpenRouter (default documentation) | `openrouter/particle-ai/particle-1:free` in the root README and `docs/ai_log.md` | Structured extraction and criterion matching; final RAG answer | Free-tier variant (`:free` suffix) | `README.md`, `docs/ai_log.md`, `RAG_LLM_MODEL` |
-| Remote embedding model | OpenRouter | `nvidia/nemotron-3.5-embed-1b:free` | Query/document embeddings when `RAG_EMBEDDING_BACKEND=openrouter` | Free-tier variant (`:free` suffix) | `src/rag/config.py` (`DEFAULT_REMOTE_EMBEDDING_MODEL`) |
-| Local embedding model | Local, via `sentence-transformers` | `Qwen/Qwen3-Embedding-0.6B` | Embeddings when `RAG_EMBEDDING_BACKEND=local` | Open-weight model | `src/rag/config.py` (`DEFAULT_EMBEDDING_MODEL`) |
-| UI chat model (Space only) | OpenRouter | `openrouter/free` (`MODEL` env var) | Document summary and RAG answers in `app.py` | Free-tier router; the actual model varies | `MODEL` in `app.py` |
-| Legacy/import-time chat call | OpenRouter | `openrouter/free` (`OPENROUTER_MODEL`) | None intended; stray module-level call in `agent/llm.py` | Free-tier router | `agent/llm.py` (see §7) |
+| Chat model, primary | OpenRouter | `openrouter/meta/muse-ember-1.1:free` | Structured extraction, criterion matching, optional RAG answer | Free variant (`:free`) | `measurements/2026-12-12-usage.json`, `docs/ai_log.md` |
+| Chat model, fallback | OpenRouter | `openrouter/nvidia/nemotron-3.5-super-vl:free` | Backup when the primary is rate-limited or returns invalid JSON | Free variant (`:free`) | `RAG_LLM_FALLBACK_MODEL` in `measurements/measure_run.py` |
+| Embedding model, remote | OpenRouter | `nvidia/nemotron-3.5-embed-1b:free` | Query and document embeddings when `RAG_EMBEDDING_BACKEND=openrouter` | Free variant (`:free`) | `src/rag/config.py` (`DEFAULT_REMOTE_EMBEDDING_MODEL`) |
+| Embedding model, local | Local, `sentence-transformers` | `Qwen/Qwen3-Embedding-0.6B` | Embeddings when `RAG_EMBEDDING_BACKEND=local` (the measured run) | Open-weight model | `src/rag/config.py` (`DEFAULT_EMBEDDING_MODEL`) |
+| Space chat model | OpenRouter | `openrouter/meta/muse-ember-1.1:free` (`MODEL` in `app.py`) | Document summary and chat answers in the Hugging Face Space | Free variant (`:free`) | `app.py` |
 
-Observation from a local import test on **2026-12-11**: `openrouter/free` reported the
-real model `nvidia/nemotron-3.5-lightning:free`. This is an observation, not a fixed
-configuration; the router may choose a different free model on another run.
+The deterministic fallback needs **no model at all**. When `RAG_LLM_MODEL` is empty,
+extraction uses rule-based eligibility cues and matching uses category rules, so the
+pipeline still runs with no provider account.
 
-> **Plan verification is incomplete.** The `:free` suffix and the team’s documentation
-> indicate free-tier variants, but the code cannot verify the account plan, quota or
-> billing state behind a key. `TODO — Integrante 2`: confirm on the provider dashboard
-> that every key used at runtime is on a free plan or zero-spend limit, and record the
-> date of the check.
+Two free-model ids that earlier documents named are no longer valid and were replaced
+on 2026-12-12: an earlier OpenRouter chat id that the provider has since moved to a
+paid-only slug, and `openrouter/free` as a chat target (the router answered “No
+endpoints available”). They are recorded here only to explain the change; no paid model
+is configured anywhere.
 
-### 2.3 What each pipeline stage uses
+### 1.1 Plan used
+
+Every model configured at runtime is a `:free` variant on OpenRouter, plus an
+open-weight embedding model that runs locally. Free variants are subject to a shared
+quota (documented by OpenRouter as 20 requests/minute and 50 requests/day for accounts
+with less than $10 in purchased credits). The code cannot read the account plan; the
+team must confirm the plan on the provider dashboard before submission.
+
+### 1.2 Pipeline stages and model use
 
 | Stage | Model use | Fallback when no model is configured |
 |---|---|---|
-| `retrieve` | Embedding model for the query vector (remote or local). | Deterministic retrieval still works with the index; mock mode without an index. |
-| `extract` | Optional chat model returns validated JSON (criteria, evidence, documents, deadline, amount). | Rule-based sentence extraction with eligibility cues. |
-| `matching` | Optional chat model compares criteria with the profile; can batch the shortlist. | Deterministic category rules (`location`, `stage`, `financial`, `sector`, `other`). |
-| `checkpoint_1` | None. | Human decisions required. |
-| `draft` | None. Deterministic assembly. | — |
-| `export` | None. Writes JSON and Markdown. | — |
-| Space document summary (`app.py`) | Chat model summarizes an uploaded PDF/TXT. | Not part of the CLI. |
+| `retrieve` | Query embedding (remote or local). | Deterministic retrieval against the index; mock data without an index. |
+| `extract` | Chat model returns validated JSON: criteria, evidence, documents, deadline, amount. | Rule-based sentence extraction with eligibility cues. |
+| `matching` | Chat model compares criteria with the profile, optionally batched. | Deterministic category rules (`location`, `stage`, `financial`, `sector`, `other`). |
+| `checkpoint_1` | None. | Human decisions are required. |
+| `draft` | None; deterministic assembly. | — |
+| `export` | None; writes JSON and Markdown. | — |
+| Space PDF/TXT summary (`app.py`) | Chat model summarizes an uploaded document. | Not part of the CLI. |
 
-### 2.4 Token and call accounting
+## 2. Measured calls and tokens per run
 
-The code records usage in `agent.state.Usage`:
+**This is a measurement, not an estimate.** Evidence:
+[`measurements/2026-12-12-usage.json`](measurements/2026-12-12-usage.json), produced by
+[`measurements/measure_run.py`](measurements/measure_run.py), which wraps
+`agent.llm._completion` and `src.rag.service.RagService.ask` so the final answer request
+is counted too.
 
-```python
-calls: int
-tokens: int
-models: dict[str, int]
-cache_hits: int
-```
+| Item | Value |
+|---|---|
+| Date and run id | 2026-12-12, `caf433b5` |
+| Profile | “Pyme hotelera rural que quiere digitalizar reservas y mejorar la eficiencia energética”, sector turismo, Canarias, 120,000 EUR |
+| Configuration | 10 shortlisted opportunities, batch matching on, caches **off** (cold), local `Qwen/Qwen3-Embedding-0.6B` embeddings, `RAG_LLM_MAX_TOKENS=3000` |
+| Provider requests | **26** (25 chat requests through `agent.llm` + 1 final-answer request) |
+| Tokens reported by the provider | **106,461** |
+| Cost reported by the provider | **$0.00** |
+| Wall-clock time | **329.5 s** (includes local embedding-model load and retrieval) |
+| Outcomes | `extraction_status: ok`, `matching_status: ok`; 60 criteria extracted from 17 retrieved opportunities, 10 opportunities exported (41 criteria scored) |
+| Verdicts | 9 `met`, 32 `unclear`, 0 `not_met` |
+| Models that actually served | `meta/muse-ember-1.1:free` for all 25 chat requests |
 
-When at least one call occurred, these counters are included in the exported report
-under `usage`, and the CLI prints `llm_calls` and `cache_hits`.
+Caveats that belong with these numbers:
 
-**What is measured:** calls and tokens reported by the provider for the tracked wrapper
-calls, plus `cache_hits` for steps served locally.
+- The provider reports 26 requests but usage for the final-answer request was empty, so
+  the 106,461 tokens cover the 25 requests routed through `agent.llm`. The answer
+  request returned an empty completion within the token cap and the system fell back to
+  the deterministic extractive answer (7,269 characters). That request may still have
+  consumed tokens that the wrapper could not read.
+- `RAG_LLM_MAX_TOKENS=3000` is higher than the code default of 700. The free models
+  answered correctly with the larger cap; with 700 they returned empty completions. The
+  harness sets the cap explicitly, and the recommended `.env` in [`SETUP.md`](SETUP.md)
+  now includes it.
+- Calls scale with the number of retrieved opportunities. The run retrieved 17
+  opportunities, extracted their criteria, then kept the 10 requested by
+  `RAG_AGENT_RESULT_LIMIT`. A smaller limit lowers the cost.
+- A previous attempt the same day (`1f20c68a`, kept for traceability in
+  [`measurements/README.md`](measurements/README.md)) used the 700-token cap: 62 provider
+  attempts, 80,174 tokens and 382 s, but extraction fell back because the models
+  returned empty answers. It is evidence of the fallback working, not of a good run.
 
-**What is not measured:**
+## 3. AI-assisted build declaration
 
-- The stray import-time call in `agent/llm.py` (§7) is not added to `Usage`.
-- Provider-side retries or failed requests may not be reflected.
-- The Space (`app.py`) has its own path and is not covered by the CLI counters.
+The full per-session log is [`../ai_log.md`](../ai_log.md); the summary is
+[`../AI Manifest.md`](../AI%20Manifest.md). Declared entries:
 
-**Design budget, not a measurement.** [`docs/rag.md`](../rag.md#request-budget) documents an
-intended request budget for `N = RAG_AGENT_RESULT_LIMIT`:
-
-| Configuration | Chat requests (cold cache) | Chat requests (warm cache) |
-|---|---|---|
-| Batch matching + answer (default) | `N + 2` (default 12) | 1 |
-| Batch matching, no extra answer | `N + 1` (default 11) | 0 |
-| Batch off (older behaviour) | `2N + 1` (default 21) | 1 |
-| Repeated question with answer cache | 0 | 0 |
-
-This table is a **documented design estimate**. It is not a substitute for a measured
-run. `TODO — Integrante 2`: after fixing §7, run the pipeline on a fixed profile and
-record `usage.calls`, `usage.tokens`, `usage.models` and wall-clock time; attach the run
-JSON as evidence. Do not publish estimates as measurements.
-
-## 3. AI-assisted building disclosure
-
-The team keeps a per-session log in [`docs/ai_log.md`](../ai_log.md) and a summary table in
-[`docs/AI Manifest.md`](../AI%20Manifest.md). Declared entries at the time of writing:
-
-| Date | Person | Tool / model | Declared tier | Task |
+| Date | Person | Tool / model | Tier | Task |
 |---|---|---|---|---|
 | 2026-11-07 | Team | Claude Sonnet 5.5 | Free tier | Project analysis, suggestions and architecture overview |
 | 2026-11-18 | Team | OpenCode (DeepSeek V4.1 Flash Free) | Free tier | Walking skeleton: repo setup, state, pipeline, mock steps, UI, smoke test, README |
-| 2026-11-27 | Team | OpenCode (DeepSeek V4.1 Flash Free) | Free tier | RAG layer: ingestion, embeddings, Chroma + BM25 retrieval, grounded answers, tests, docs |
-| 2026-11-30 | Team | OpenCode (DeepSeek V4.1 Flash Free) | Free tier | RAG production readiness: extraction, matching, eval harness, tests, `doctor`/CLI and docs |
-| 2026-11-30 | Team | OpenCode (DeepSeek V4.1 Flash Free) | Free tier | RAG without a local GPU: remote embeddings, regex chunking, backend switch and docs |
+| 2026-11-27 | Team | OpenCode (DeepSeek V4.1 Flash Free) | Free tier | RAG layer: ingestion, embeddings, Chroma + BM25, grounded answers, tests, docs |
+| 2026-11-30 | Team | OpenCode (DeepSeek V4.1 Flash Free) | Free tier | RAG production readiness: extraction, matching, evaluation harness, CLI, docs |
+| 2026-11-30 | Team | OpenCode (DeepSeek V4.1 Flash Free) | Free tier | RAG without a local GPU: remote embeddings, regex chunking, backend switch, docs |
 | 2026-12-11 | Team | OpenCode (DeepSeek V4.1 Flash Free) | Free tier | Hackathon documentation: architecture, setup, AI disclosure, Spanish tracker |
-| 2026-12-12 | Team | OpenCode (DeepSeek V4.1 Flash Free) | Free tier | Documentation cleanup: index, dated snapshots, link/count reconciliation, paid-model reference removed |
+| 2026-12-12 | Team | OpenCode (DeepSeek V4.1 Flash Free) | Free tier | Documentation cleanup, index reconciliation, paid-model reference removed |
+| 2026-12-12 | Team | OpenCode (DeepSeek V4.1 Flash Free) | Free tier | `agent/llm.py` import-time fix, diagram export, stale free-model ids, measured run |
 
-[`docs/ai_log.md`](../ai_log.md) is the canonical, detailed log; this table is a
-summary, and [`docs/AI Manifest.md`](../AI%20Manifest.md) adds the runtime models.
-
-`TODO — Integrante 1`: confirm every row (tool, model version, date, tier) and add any
-missing AI tool used for code, prompts, tests, copy or design. The declaration must be
-complete and truthful; an undeclared paid tool is a disqualification risk.
+**Declaration.** AI assistants wrote substantial parts of the code, tests, prompts and
+documentation. All generated code was reviewed and executed locally; the verification
+commands and their results are recorded in the log and in [`SETUP.md`](SETUP.md). No AI
+tool listed here is a paid plan.
 
 ## 4. Human judgment section
 
 ### 4.1 What the agent does
 
-- Retrieves public funding opportunities.
+- Retrieves public funding opportunities from the RAG index.
 - Extracts eligibility requirements and keeps the source excerpt and URL.
 - Compares each requirement with the founder profile.
 - Produces a shortlist with `met` / `unclear` / `not_met` verdicts and required documents.
-- Highlights doubts instead of guessing.
+- Surfaces doubt as `unclear` instead of guessing.
 
 ### 4.2 What the human decides
 
-At `checkpoint_1`, the founder can:
+At `checkpoint_1` the founder can **accept**, **edit**, **reject**, **add** an item or
+criterion, and **confirm** the shortlist before export. Decisions are stored
+append-only in the run state and reproduced in the exported report. The decision
+whether to apply is never automated.
 
-- **accept** an opportunity’s reading,
-- **edit** a verdict or value,
-- **reject** an opportunity,
-- **add** an item or criterion,
-- **confirm** the shortlist before export.
+### 4.3 Why eligibility is not automated
 
-The human also decides whether to apply, which is never automated.
-
-### 4.3 Why this is not automated
-
-- Eligibility depends on legal and factual details that the source text may not contain.
-- A wrong “you qualify” statement can waste a founder’s time or cause harm.
-- Public funding rules change; the official call is the authority.
+- Eligibility depends on legal and factual details the source text may not contain.
+- A wrong “you qualify” can waste a founder’s time or cause real harm.
+- Funding rules change; the official call is the authority.
 - The product is a reading aid, not legal or financial advice.
 
 ### 4.4 Code-enforced safeguards
 
 - `met` requires explicit evidence; an unsupported `met` is downgraded to `unclear`.
 - `not_met` requires an explicit contradiction.
-- The report carries a fixed disclaimer.
+- The exported report always carries the disclaimer that it is a reading aid, not an
+  eligibility decision.
 - Mock data is labelled as synthetic.
-- Human decisions are append-only and persisted.
+- Human decisions are append-only and persisted with a rationale.
 
 ## 5. Responsible AI section
 
@@ -176,124 +161,76 @@ The human also decides whether to apply, which is never automated.
 
 | Data | Source | Notes |
 |---|---|---|
-| Funding opportunities | BDNS (Spain), EU Funding & Tenders API, French aids dataset | Public open data; check each source’s terms. |
-| Published corpus | HF dataset `Funding-finder/Funding_Finder_Dataset` | Parquet used to build the RAG index. |
-| Founder profile | Supplied by the user | Free text and structured fields. |
+| Funding opportunities | BDNS (Spain), EU Funding & Tenders API, French aids dataset | Public open data; each source’s terms apply. |
+| Published corpus | HF dataset `Funding-finder/Funding_Finder_Dataset` | Parquet that the RAG index is built from. |
+| Founder profile | Supplied by the user | Free text plus structured fields. |
 | Uploaded documents (Space only) | Supplied by the user | Summarized by the chat model in `app.py`. |
-
-`TODO — Integrante 1`: document the exact data sources, licenses and update cadence in
-the project page. Do not claim a license that has not been checked.
 
 ### 5.2 Privacy
 
-- The profile and retrieved text are sent to the configured model provider when a chat
-  model is enabled. This is a real data-export boundary.
-- Run JSON and reports are written locally under `data/runs/` (gitignored by default).
-- There is no authentication, multi-user isolation or retention policy verified in this
-  repository.
-- The BDNS “concesiones” endpoints can include beneficiary data that may identify natural
-  persons; `src/extraction/BDNS_API.py` warns about GDPR handling.
-
-`TODO — Integrante 1 / Integrante 2`: state the provider’s data-retention and training
-policy, define what is stored and for how long, and add a user-facing privacy note. Until
-then, do **not** claim “privacy-preserving”, “no data leaves the machine” or “GDPR
-compliant”.
+- When a chat model is enabled, the profile and retrieved excerpts are sent to the
+  configured provider (OpenRouter). This is a real data-export boundary.
+- Run JSON and reports are written locally under `data/runs/`, which is gitignored.
+- This repository implements no authentication, multi-user isolation or retention
+  policy. Do not describe the system as privacy-preserving or GDPR-compliant.
+- The BDNS concessions endpoints can include beneficiary data that may identify
+  natural persons; `src/extraction/BDNS_API.py` carries a GDPR warning.
 
 ### 5.3 Known limitations
 
-- Geographic scope is limited to the sources integrated (Spain, France, EU).
+- Geographic scope is limited to the integrated sources (Spain, France, EU).
 - Coverage and freshness depend on the published dataset and index age.
 - Eligibility text can be ambiguous, multilingual and split across documents.
-- Free-tier models are rate-limited and may route to different models.
-- The deterministic fallback is conservative but not semantically deep.
+- Free models share a quota and can return empty or invalid JSON; the deterministic
+  fallback is conservative but not semantically deep.
+- The measured run produced 32 `unclear` verdicts out of 41, which reflects how often
+  the source text does not settle a criterion.
 - The Gradio Space depends on files and secrets outside this repository.
-- The current import-time bug in `agent/llm.py` adds an untracked request.
 
 ### 5.4 Bias
 
 No formal bias audit has been performed. Plausible sources of bias to test:
 
 - **Coverage bias:** countries and languages with better open data are over-represented.
-- **Language bias:** Spanish/French/English phrasing and retrieval quality.
+- **Language bias:** Spanish, French and English phrasing affects extraction quality.
 - **Sector bias:** technology and innovation calls may be easier to match than
   agriculture, culture or social economy.
-- **Model bias:** free-model routing changes behaviour between runs.
 - **Profile bias:** founders who write detailed profiles receive better matches.
 
-`TODO — Integrante 2`: run a small, documented bias check across countries, sectors and
-profile completeness; record failures and mitigations. Do not claim “unbiased”.
+The project does not claim to be unbiased. A documented bias check remains open (see
+[`README.md`](README.md) §5).
 
 ### 5.5 Failure cases
 
-| Failure | Current behaviour | User-visible signal |
+| Failure | Behaviour | User-visible signal |
 |---|---|---|
 | Retrieval fails | Falls back to mock data unless `--strict-rag` | `rag_status: error`, `data_mode: mock` |
-| Index is stale | Retrieval still runs | `index_status: stale`, warnings |
+| Index stale | Retrieval still runs | `index_status: stale` and warnings |
 | Extraction fails | Deterministic fallback | `extraction_status: fallback` |
 | Matching fails | Deterministic fallback | `matching_status: error` |
-| Model rate-limited | Retries, then fallback | Error fields / extractive answer |
-| No evidence for `met` | Downgraded to `unclear` | Verdict + evidence in report |
+| Model rate-limited | Retries, then fallback model | Warning log, then extractive/rule output |
+| Empty answer | Deterministic extractive answer | Answer still returned, grounded in sources |
+| No evidence for `met` | Downgraded to `unclear` | Verdict plus evidence in the report |
 | Empty shortlist | Checkpoint skipped | Run finishes with an empty shortlist |
-| Invalid API key on import | Process exits or raises | `AuthenticationError` / exit message |
 
 ## 6. Equal Access AI Policy
 
-The challenge requires runtime models that any participant can use for free. The
-repository’s documented path uses free-tier model variants and an open-weight local
-embedding option. However:
+The challenge requires runtime models that any participant can use for free.
 
-- The code does **not** enforce a free-only policy; any model ID can be configured.
-- The code cannot verify quotas, billing or plan type.
-- The Space uses a free-model router (`openrouter/free`), whose actual model varies.
+- Every runtime model is a `:free` OpenRouter variant or an open-weight local model.
+- The local embedding backend (`Qwen/Qwen3-Embedding-0.6B`) uses no provider account or
+  quota, and is the backend used in the measured run.
+- The code does **not** enforce a free-only policy: any model id can be configured. The
+  documentation and the measured configuration use only free variants.
+- The code cannot verify quotas, billing or plan type. The team must confirm the plan on
+  the provider dashboard and keep that evidence outside the public repository.
+- No paid model is configured in the repository or the documented `.env`. An earlier
+  paid-model recommendation was removed on 2026-12-12.
 
-`TODO — Integrante 2`: before submission, verify every runtime key is on a free plan or
-zero-spend limit, remove any paid model from documentation and configuration, and keep
-evidence (screenshot or dashboard note) outside the public repository.
+## 7. What remains open
 
-> **Compliance note (updated 2026-12-12).** The paid-model recommendation was removed
-> from [`docs/ai_log.md`](../ai_log.md) and [`docs/rag.md`](../rag.md); the public docs
-> now only show free-tier defaults. The team still has to confirm that no paid model was
-> used in a demo or judged run. If it was used, disclose it and replace it before
-> submission. Removing the recommendation does not by itself prove the model was never
-> used.
-
-## 7. Known blocker for accurate disclosure
-
-`agent/llm.py` currently executes code at import time:
-
-- it exits if `OPENROUTER_API_KEY` is missing;
-- it performs a chat completion and prints the answer on import.
-
-This means a normal pipeline run can make one extra, untracked request, and any import
-with an invalid key fails. **Any token or call measurement taken before this is fixed is
-incomplete.** The fix is out of scope for this documentation change; it is recorded in
-[`docs/documentation/ARCHITECTURE.md` §9](ARCHITECTURE.md#9-known-implementation-risks-verified).
-
-## 8. Pending information and owners
-
-| Item | Required for | Owner | Status |
-|---|---|---|---|
-| Confirm plan/quota for every runtime key | AI Disclosure | Integrante 2 | TODO |
-| Confirm the exact model IDs used in the final demo | AI Disclosure | Integrante 1 | TODO |
-| Measured calls and tokens per run (after §7 fix) | AI Disclosure | Integrante 2 | TODO |
-| Measured time saving with a real baseline | Time-Saved Report | Integrante 1 + Integrante 2 | TODO |
-| Complete AI-assisted build log | AI Disclosure | Integrante 1 | IN PROGRESS |
-| Data-source licenses and update cadence | Responsible AI | Integrante 1 | TODO |
-| Provider retention/training policy | Responsible AI | Integrante 2 | TODO |
-| Bias check across country/sector/profile completeness | Responsible AI | Integrante 2 | TODO |
-| User testing notes and failure cases | Human Judgment / Responsible AI | Integrante 2 | TODO |
-| Remove or document the import-time call | Reliability / Disclosure | Integrante 2 | TODO |
-| Confirm the paid model was never used (reference already removed on 2026-12-12) | Equal Access compliance | Integrante 2 | IN PROGRESS |
-| Confirm no secrets in repo and video | Submission | Both | TODO |
-
-## 9. Disclosure checklist before submission
-
-- [ ] Every runtime model and provider is listed with its role.
-- [ ] Every model’s access type is verified (free tier or open weights), not assumed.
-- [ ] Calls and tokens per run are measured, not estimated, and the method is shown.
-- [ ] The import-time call is fixed or explicitly disclosed.
-- [ ] AI-assisted build entries are complete and dated.
-- [ ] Privacy boundary and provider retention policy are stated.
-- [ ] Known limitations, bias checks and failure cases are written without overclaiming.
-- [ ] No API key, token or private profile appears in the repository, docs or video.
-- [ ] The Spanish tracker reflects the real status of each deliverable.
+Items that still need a human decision or an external action are tracked, with owners
+and status, in [`README.md`](README.md) §5 and the final checklist in §7. They are not
+duplicated here so this document stays a statement of what is true today. The main open
+items are: confirming the provider plan outside the repo, the public Space URL and its
+own model secret, the bias check, and the provider’s retention policy.

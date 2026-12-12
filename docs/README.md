@@ -22,6 +22,7 @@ When two documents disagree, these win:
 | Implemented architecture and known risks | [`documentation/ARCHITECTURE.md`](documentation/ARCHITECTURE.md) |
 | Setup and local usage | [`documentation/SETUP.md`](documentation/SETUP.md) |
 | Runtime models and AI disclosure | [`documentation/AI_DISCLOSURE.md`](documentation/AI_DISCLOSURE.md) |
+| Measured calls, tokens and wall-clock time | [`documentation/measurements/`](documentation/measurements/) |
 | RAG internals | [`rag.md`](rag.md) |
 | AI tools used to build the project | [`ai_log.md`](ai_log.md) |
 
@@ -54,6 +55,7 @@ is a dated snapshot of the published index.
 | [`documentation/ARCHITECTURE.md`](documentation/ARCHITECTURE.md) | EN | What the code actually implements, with diagrams. |
 | [`documentation/SETUP.md`](documentation/SETUP.md) | EN | Reproducible install and usage. |
 | [`documentation/AI_DISCLOSURE.md`](documentation/AI_DISCLOSURE.md) | EN | Models, AI-assisted building, human judgment, responsible AI. |
+| [`documentation/measurements/`](documentation/measurements/) | EN | Measured calls, tokens and wall-clock time, plus the script that reproduces the run. |
 
 ### Technical guides and disclosure records
 

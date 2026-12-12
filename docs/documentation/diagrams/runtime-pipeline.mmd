@@ -1,0 +1,10 @@
+flowchart TD
+    S["Start: founder profile"] --> R["retrieve<br/>RAG hits or mock data"]
+    R --> X["extract<br/>criteria + evidence"]
+    X --> M["matching<br/>met / unclear / not_met"]
+    M --> C{"Shortlist empty?"}
+    C -->|yes| D["draft<br/>report assembly"]
+    C -->|no| H["checkpoint_1<br/>status = waiting_for_human"]
+    H -->|"HumanDecision records added"| D
+    D --> E["export<br/>JSON + Markdown"]
+    E --> F["End: done"]

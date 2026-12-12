@@ -1,0 +1,8 @@
+flowchart LR
+    Q["Profile / question"] --> E["Embedding<br/>remote or local"]
+    Q --> B["BM25"]
+    E --> V["Chroma vector search"]
+    V --> RRF["Reciprocal Rank Fusion"]
+    B --> RRF
+    RRF --> H["Top-k hits"]
+    H --> X["Extraction + matching"]

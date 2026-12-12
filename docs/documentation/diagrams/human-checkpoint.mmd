@@ -1,0 +1,18 @@
+sequenceDiagram
+    participant Founder
+    participant CLI as CLI / UI
+    participant Pipeline
+    participant State as RunState JSON
+
+    Founder->>Pipeline: run(profile)
+    Pipeline->>Pipeline: retrieve → extract → matching
+    Pipeline->>State: status = waiting_for_human
+    Pipeline-->>Founder: shortlist + checklists
+    Founder->>CLI: review opportunities
+    Founder->>CLI: accept / edit / reject / add / confirm
+    CLI->>State: append HumanDecision(s)
+    Founder->>CLI: resume(run_id)
+    CLI->>Pipeline: checkpoint_1 sees decisions
+    Pipeline->>Pipeline: draft → export
+    Pipeline->>State: status = done
+    Pipeline-->>Founder: report (Markdown + JSON)

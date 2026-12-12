@@ -348,7 +348,9 @@ OPENROUTER_API_KEY=sk-or-v1-...
 RAG_EMBEDDING_BACKEND=openrouter
 RAG_EMBEDDING_MODEL=nvidia/nemotron-3.5-embed-1b:free
 RAG_EMBEDDING_BATCH_SIZE=2048
-RAG_LLM_MODEL=openrouter/particle-ai/particle-1:free
+RAG_LLM_MODEL=openrouter/meta/muse-ember-1.1:free
+RAG_LLM_FALLBACK_MODEL=openrouter/nvidia/nemotron-3.5-super-vl:free
+RAG_LLM_MAX_TOKENS=3000
 ```
 
 Everything else has a default in `src/config.py` and `src/rag/config.py`; see
