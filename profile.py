@@ -41,6 +41,9 @@ def summarize(client, model, text):
             "amount when present. Answer with the sentence only, no preamble.\n\n"
             f"DOCUMENT:\n{text}"
         )}],
-        max_tokens=200,
+        max_tokens=8000,
     )
-    return (response.choices[0].message.content or "").strip()
+    content = (response.choices[0].message.content or "").strip()
+    # Free reasoning models can spend the budget thinking and return nothing:
+    # fall back to the document itself so the search still has a query.
+    return content or text[:500]

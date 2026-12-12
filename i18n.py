@@ -55,6 +55,8 @@ LANG = {
                       "which this demo does not have.",
         "file_error": "I could not read that file ({err}). Try another one.",
         "chat_file_message": "Analyse this document.",
+        "chat_no_results": "No opportunity in the index matches this question. "
+                           "Try rephrasing it.",
         "pipeline_title": "## Data pipeline",
         "pipeline_intro": "Refresh funding data and rebuild the search index. Runs continue "
                           "in GitHub Actions if you leave this page. Restart the Space after "
@@ -143,6 +145,8 @@ LANG = {
                       "nécessitent un OCR, dont cette démo ne dispose pas.",
         "file_error": "Je n'ai pas pu lire ce fichier ({err}). Essayez-en un autre.",
         "chat_file_message": "Analyse ce document.",
+        "chat_no_results": "Aucune opportunité de l'index ne correspond à cette question. "
+                           "Essayez de la reformuler.",
         "pipeline_title": "## Pipeline de données",
         "pipeline_intro": "Actualisez les données de financement et reconstruisez l'index de "
                           "recherche. Les exécutions continuent dans GitHub Actions si vous "

@@ -79,6 +79,18 @@ foreach ($file in $files) {
 }
 
 $gitFiles = $files | ForEach-Object { $_ -replace '\\', '/' }
+
+# The Space requirements is maintained by hand, but PDF uploads need pypdf and
+# it is easy to forget: add it to the clone when missing.
+$spaceRequirements = Join-Path $SpaceDir "requirements.txt"
+if ((Test-Path $spaceRequirements) -and
+    -not (Select-String -Path $spaceRequirements -Pattern '^\s*pypdf' -Quiet)) {
+    Add-Content $spaceRequirements "pypdf>=5,<7"
+}
+if (Test-Path $spaceRequirements) {
+    $gitFiles += "requirements.txt"
+}
+
 git -C $SpaceDir add -- $gitFiles
 if ($LASTEXITCODE -ne 0) {
     throw "git add failed."

@@ -59,15 +59,8 @@ MODEL = os.environ.get("MODEL", "openrouter/free")
 COLLECTION = None  # set in main()
 CLIENT = None
 
-# Gradio < 4.44 has no `type` argument and wants [user, assistant] pairs; newer
-# versions default to the messages format.  Decided when the component is built.
-_MESSAGES = False
-
-
 def _normalise(history):
     """An open browser tab can still send pairs from an older deployment."""
-    if not _MESSAGES:
-        return list(history or [])
     out = []
     for item in history or []:
         if isinstance(item, dict):
@@ -79,21 +72,15 @@ def _normalise(history):
 
 
 def _chatbot():
-    global _MESSAGES
     try:
-        component = gr.Chatbot(show_label=False, type="messages", height=520)
-        _MESSAGES = True
-    except TypeError:  # Gradio < 4.44 rejects `type`
-        component = gr.Chatbot(show_label=False, height=520)
-        _MESSAGES = False
-    return component
+        return gr.Chatbot(show_label=False, type="messages", height=520)
+    except TypeError:  # Gradio 6 removed `type`: messages is the only format
+        return gr.Chatbot(show_label=False, height=520)
 
 
 def _turn(user, assistant):
-    if _MESSAGES:
-        return [{"role": "user", "content": user},
-                {"role": "assistant", "content": assistant}]
-    return [[user, assistant]]
+    return [{"role": "user", "content": user},
+            {"role": "assistant", "content": assistant}]
 
 
 
@@ -168,7 +155,7 @@ def chat_reply(lang, message, history, file=None):
         answer = t["index_error"].format(err=f"{type(exc).__name__}: {exc}")
         return history + _turn(message or t["chat_file_message"], answer), "", None
     answer = ask(CLIENT, MODEL, lang,
-                 make_chat_prompt(lang, question, pairs)) if pairs else t["no_results"]
+                 make_chat_prompt(lang, question, pairs)) if pairs else t["chat_no_results"]
     return history + _turn(message or t["chat_file_message"], answer), "", None
 
 
