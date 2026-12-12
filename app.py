@@ -317,13 +317,29 @@ def build_ui():
                 note = gr.Markdown(LANG["en"]["note"])
                 button = gr.Button(LANG["en"]["button"], variant="primary")
                 results = gr.HTML()
-                with gr.Group(visible=False) as review_panel:
-                    review_title = gr.Markdown(LANG["en"]["review_title"])
+                with gr.Group(
+                    visible=False,
+                    elem_classes=["ff-review-panel"],
+                ) as review_panel:
+                    with gr.Row(elem_classes=["ff-review-heading"]):
+                        with gr.Column(scale=4):
+                            review_title = gr.Markdown(
+                                LANG["en"]["review_title"],
+                                elem_classes=["ff-review-title"],
+                            )
+                            review_intro = gr.Markdown(
+                                LANG["en"]["review_intro"],
+                                elem_classes=["ff-review-intro"],
+                            )
+                        review_status_text = gr.Markdown(
+                            elem_classes=["ff-review-progress"],
+                        )
                     review_opportunity = gr.Dropdown(
                         choices=[],
                         label=LANG["en"]["review_opportunity"],
                         interactive=True,
                         visible=True,
+                        elem_classes=["ff-review-opportunity"],
                     )
                     review_action = gr.Radio(
                         choices=[
@@ -333,21 +349,27 @@ def build_ui():
                         ],
                         value="accept",
                         label=LANG["en"]["review_action"],
+                        elem_classes=["ff-review-actions"],
                     )
                     review_rationale = gr.Textbox(
                         label=LANG["en"]["review_rationale"],
                         placeholder=LANG["en"]["review_rationale_placeholder"],
+                        lines=2,
+                        max_lines=4,
+                        elem_classes=["ff-review-rationale"],
                     )
-                    review_record_button = gr.Button(
-                        LANG["en"]["review_record"],
-                        variant="secondary",
+                    with gr.Row(elem_classes=["ff-review-buttons"]):
+                        review_record_button = gr.Button(
+                            LANG["en"]["review_record"],
+                            variant="secondary",
+                        )
+                        review_confirm_button = gr.Button(
+                            LANG["en"]["review_confirm"],
+                            variant="primary",
+                        )
+                    review_report = gr.Markdown(
+                        elem_classes=["ff-review-report"],
                     )
-                    review_status_text = gr.Markdown()
-                    review_confirm_button = gr.Button(
-                        LANG["en"]["review_confirm"],
-                        variant="primary",
-                    )
-                    review_report = gr.Markdown()
 
                 review_state = gr.State({"pairs": [], "decisions": {}})
 
@@ -465,7 +487,7 @@ def build_ui():
                     inputs=[lang, chat_file],
                     outputs=[chat_file_status, chat_file_remove],
                 )
-            with gr.Tab("Pipeline"):
+            with gr.Tab("Pipeline", visible=False):
                 pipeline_title = gr.Markdown(
                     LANG["en"]["pipeline_title"],
                     elem_classes=["ff-pipeline-title"],
@@ -609,6 +631,7 @@ def build_ui():
                 gr.update(value=t["pipeline_warning"]),
                 gr.update(value=t["pipeline_confirm"]),
                 gr.update(value=t["review_title"]),
+                gr.update(value=t["review_intro"]),
                 gr.update(label=t["review_opportunity"]),
                 gr.update(
                     label=t["review_action"],
@@ -639,7 +662,7 @@ def build_ui():
                      pipeline_ingest_description, ingest_button, pipeline_embed_title,
                      pipeline_embed_description, embed_button, pipeline_status_title,
                      pipeline_status_description, refresh_button, ingest_warning,
-                     confirm_button, review_title, review_opportunity,
+                     confirm_button, review_title, review_intro, review_opportunity,
                      review_action, review_rationale, review_record_button,
                      review_confirm_button],
         )

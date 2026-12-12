@@ -339,4 +339,109 @@ div.gr-group.ff-pipeline-card .gr-group.ff-pipeline-card {
 .ff-pipeline-output {
     overflow-wrap: anywhere;
 }
+div.gr-group.ff-review-panel {
+    margin-top: 20px;
+    border: 1px solid var(--border-color-primary, #c5d7f0);
+    border-top: 3px solid var(--color-accent, #2563eb);
+    border-radius: 18px;
+    background: var(--background-fill-secondary, #eaf2ff);
+    padding: 22px;
+    gap: 16px;
+    box-shadow: var(--shadow-drop, 0 3px 12px rgba(30, 64, 175, .08));
+}
+div.gr-group.ff-review-panel .styler {
+    background: transparent !important;
+}
+.ff-review-heading {
+    align-items: flex-start;
+    gap: 14px;
+}
+.ff-review-title h2 {
+    margin: 0 0 5px;
+    font-size: 1.35rem;
+    color: var(--body-text-color, #173354);
+}
+.ff-review-intro p {
+    margin: 0;
+    color: var(--body-text-color-subdued, #5d7493);
+    font-size: .88rem;
+    line-height: 1.5;
+}
+.ff-review-progress {
+    flex: 0 0 auto;
+    border: 1px solid var(--border-color-primary, #c5d7f0);
+    border-radius: 999px;
+    background: var(--background-fill-primary, #f4f8ff);
+    padding: 7px 12px;
+    color: var(--color-accent, #2563eb);
+    font-size: .82rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+.ff-review-progress p {
+    margin: 0;
+}
+.ff-review-opportunity,
+.ff-review-rationale {
+    width: 100%;
+}
+.ff-review-actions fieldset {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    border: 0;
+    padding: 0;
+}
+.ff-review-actions fieldset label {
+    min-width: 112px;
+    border: 1px solid var(--border-color-primary, #c5d7f0) !important;
+    border-radius: 10px !important;
+    background: var(--background-fill-primary, #f4f8ff) !important;
+    padding: 10px 14px !important;
+    transition: border-color .15s ease, transform .15s ease;
+}
+.ff-review-actions fieldset label:has(input:checked) {
+    border-color: var(--color-accent, #2563eb) !important;
+    box-shadow: 0 0 0 2px var(--color-accent-soft, #dbeafe);
+}
+.ff-review-actions fieldset label:hover {
+    transform: translateY(-1px);
+}
+.ff-review-actions input:focus-visible {
+    outline: 2px solid var(--color-accent, #2563eb);
+    outline-offset: 3px;
+}
+.ff-review-buttons {
+    align-items: center;
+    gap: 10px;
+}
+.ff-review-buttons button {
+    min-height: 44px;
+    border-radius: 10px;
+}
+.ff-review-report {
+    overflow-wrap: anywhere;
+    border-top: 1px solid var(--border-color-primary, #c5d7f0);
+    padding-top: 12px;
+}
+@media (max-width: 640px) {
+    div.gr-group.ff-review-panel {
+        padding: 16px;
+    }
+    .ff-review-heading {
+        flex-direction: column;
+    }
+    .ff-review-progress {
+        align-self: flex-start;
+    }
+    .ff-review-actions fieldset label {
+        flex: 1 1 100%;
+    }
+    .ff-review-buttons {
+        flex-direction: column;
+    }
+    .ff-review-buttons button {
+        width: 100%;
+    }
+}
 """

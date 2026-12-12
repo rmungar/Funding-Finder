@@ -31,6 +31,8 @@ LANG = {
         "no_results": "No opportunity in the index matches this combination. "
                       "Try removing a filter.",
         "review_title": "## Human review",
+        "review_intro": "Review each result before generating the final report. "
+                        "Your decision stays in this browser session.",
         "review_opportunity": "Opportunity",
         "review_action": "Decision",
         "review_accept": "Accept",
@@ -129,6 +131,8 @@ LANG = {
         "no_results": "Aucune opportunité de l'index ne correspond à cette combinaison. "
                       "Essayez de retirer un filtre.",
         "review_title": "## Revue humaine",
+        "review_intro": "Examinez chaque résultat avant de générer le rapport final. "
+                        "Vos décisions restent dans cette session du navigateur.",
         "review_opportunity": "Opportunité",
         "review_action": "Décision",
         "review_accept": "Accepter",
