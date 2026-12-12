@@ -256,16 +256,16 @@ These are real, current issues that affect reliability or the submission. They a
 recorded here instead of being silently fixed, because fixes are outside the scope of a
 documentation-only change.
 
-1. **Import-time side effects in `agent/llm.py`.**
-   - The module calls `sys.exit(...)` at import time when `OPENROUTER_API_KEY` is
-     missing.
-   - A stray top-level block (near the end of the file) builds a client and performs a
-     chat completion, printing the answer to stdout **on import**.
-   - Consequence: importing `agent.llm` (directly or through extraction/matching) can
+1. **Import-time side effects in `agent/llm.py` — fixed 2026-12-12.**
+   - Previously the module called `sys.exit(...)` at import time when
+     `OPENROUTER_API_KEY` was missing, and a stray top-level block built a client and
+     performed a chat completion, printing the answer to stdout **on import**.
+   - Consequence: importing `agent.llm` (directly or through extraction/matching) could
      make a real network request, print unrelated output, or terminate the process.
-   - Recommended fix: move the demo code under `if __name__ == "__main__":` and replace
-     the import-time `sys.exit` with a normal exception raised only when a call is
-     attempted.
+   - Fix applied: the `sys.exit`, the module-level `OpenAI` client, `MODEL` and the demo
+     completion were removed. A missing key now raises `LLMNotConfiguredError` only when
+     a call is attempted. Verified with `python -m py_compile agent/llm.py` and by the
+     measured run in [`measurements/`](measurements/).
 2. **Requirements mismatch.** `requirements.txt` declares `streamlit`, but the shipped
    UI is Gradio; `gradio` is missing.
 3. **`main.py` is empty.** It is not an entry point.
@@ -284,3 +284,35 @@ documentation-only change.
   clients over the same state machine.
 - Add evaluation fixtures: `tests/fixtures/rag_eval.json` feeds the reproducible
   evaluation script.
+
+## 11. Exported diagrams (PNG/SVG)
+
+The four Mermaid diagrams in this document were exported on **2026-12-12** so they
+can be attached to the Devpost submission without relying on a Markdown renderer.
+The `.mmd` files are the editable sources; the SVG is the preferred format for
+Devpost and the PNG is a fallback for platforms that do not accept SVG.
+
+| Diagram | Source | Vector | Raster |
+|---|---|---|---|
+| System at a glance (§2) | [`system-planes.mmd`](diagrams/system-planes.mmd) | [`SVG`](diagrams/system-planes.svg) | [`PNG`](diagrams/system-planes.png) |
+| Runtime pipeline (§3) | [`runtime-pipeline.mmd`](diagrams/runtime-pipeline.mmd) | [`SVG`](diagrams/runtime-pipeline.svg) | [`PNG`](diagrams/runtime-pipeline.png) |
+| Human checkpoint (§4) | [`human-checkpoint.mmd`](diagrams/human-checkpoint.mmd) | [`SVG`](diagrams/human-checkpoint.svg) | [`PNG`](diagrams/human-checkpoint.png) |
+| RAG retrieval flow (§5) | [`rag-retrieval.mmd`](diagrams/rag-retrieval.mmd) | [`SVG`](diagrams/rag-retrieval.svg) | [`PNG`](diagrams/rag-retrieval.png) |
+
+Regenerate an export with Mermaid CLI:
+
+```bash
+npx -y @mermaid-js/mermaid-cli \
+  -i docs/documentation/diagrams/system-planes.mmd \
+  -o docs/documentation/diagrams/system-planes.svg \
+  -b transparent
+
+npx -y @mermaid-js/mermaid-cli \
+  -i docs/documentation/diagrams/system-planes.mmd \
+  -o docs/documentation/diagrams/system-planes.png \
+  -b white --size 2400
+```
+
+Mermaid CLI downloads a headless browser on first use. If the environment already
+has one, point it at the binary with `-p puppeteer-config.json` instead of
+downloading another copy.

@@ -25,9 +25,9 @@ submission (see [`documentation/AI_DISCLOSURE.md`](documentation/AI_DISCLOSURE.m
 | Model | Provider | Access type (declared) | Role |
 |---|---|---|---|
 | `nvidia/nemotron-3.5-embed-1b:free` | OpenRouter | Free-tier variant | Document and query embeddings (default backend). |
-| `openrouter/particle-ai/particle-1:free` | OpenRouter | Free-tier variant | Structured extraction, criterion matching and the optional RAG answer. |
+| `openrouter/meta/muse-ember-1.1:free` | OpenRouter | Free-tier variant | Structured extraction, criterion matching and the optional RAG answer (model used in the measured run). |
+| `openrouter/nvidia/nemotron-3.5-super-vl:free` | OpenRouter | Free-tier variant | Fallback when the primary free model is rate-limited (`RAG_LLM_FALLBACK_MODEL`). |
 | `Qwen/Qwen3-Embedding-0.6B` | Local, `sentence-transformers` | Open-weight | Optional local embeddings (`RAG_EMBEDDING_BACKEND=local`). |
-| `openrouter/free` | OpenRouter | Free-tier router | Space only (`MODEL` in `app.py`); the actual model varies. |
 
 Runtime choices and their per-stage overrides are documented in
 [`rag.md` § Configure the LLM](rag.md#configure-the-llm). No paid model is part

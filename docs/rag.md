@@ -97,9 +97,10 @@ Free-model requests are shared between embeddings and chat: **20/minute and
 50/day** while the account has purchased less than $10 in credits, 1,000/day
 after a one-time $10 top-up. One full ingest (~31 requests) leaves about 19
 requests for that day, and each `ask` costs two (one query embedding, one
-answer). Raise `RAG_EMBEDDING_BATCH_SIZE` to spend fewer requests, or use the
-paid escape hatch: one line in `.env` (`openai/text-embedding-3-small`, ~$0.20
-for the full corpus) followed by `ingest --rebuild`.
+answer). Raise `RAG_EMBEDDING_BATCH_SIZE` to spend fewer requests, or switch to
+the free local backend (`RAG_EMBEDDING_BACKEND=local`, the open-weight
+`Qwen/Qwen3-Embedding-0.6B`) which uses no provider quota, followed by
+`ingest --rebuild`. Paid models are out of scope for this submission.
 
 `input_type=document` is sent for chunks and `input_type=query` for searches;
 the Nemotron models apply different prefixes to each. Other providers ignore
@@ -270,7 +271,9 @@ already in `.env`:
 
 ```dotenv
 OPENROUTER_API_KEY=sk-or-v1-...
-RAG_LLM_MODEL=openrouter/particle-ai/particle-1:free
+RAG_LLM_MODEL=openrouter/meta/muse-ember-1.1:free
+RAG_LLM_FALLBACK_MODEL=openrouter/nvidia/nemotron-3.5-super-vl:free
+RAG_LLM_MAX_TOKENS=3000
 ```
 
 Keep the `openrouter/` prefix: LiteLLM routes by prefix, so a bare
@@ -324,9 +327,10 @@ relaxing the safety rules. All caches are local files under
 different LiteLLM id:
 
 ```dotenv
-RAG_LLM_MODEL=openrouter/particle-ai/particle-1:free
-RAG_EXTRACTION_MODEL=openrouter/particle-ai/particle-1:free
-RAG_MATCHING_MODEL=openrouter/particle-ai/particle-1:free
+RAG_LLM_MODEL=openrouter/meta/muse-ember-1.1:free
+RAG_EXTRACTION_MODEL=openrouter/meta/muse-ember-1.1:free
+RAG_MATCHING_MODEL=openrouter/meta/muse-ember-1.1:free
+RAG_LLM_FALLBACK_MODEL=openrouter/nvidia/nemotron-3.5-super-vl:free
 RAG_ANSWER_MODEL=            # empty: deterministic extractive answer
 ```
 
@@ -603,10 +607,10 @@ network or API key.
 | `sentence-transformers is not installed` | Only needed for `RAG_EMBEDDING_BACKEND=local`; `pip install -r requirements.txt`. |
 | Very slow ingest | Use `--limit` for development, or `RAG_EMBEDDING_DEVICE=cuda` with the local backend. |
 | `No embedding API key` | Set `OPENROUTER_API_KEY` in `.env`, or use `RAG_EMBEDDING_BACKEND=local`. |
-| `429` while ingesting | Free tier: 20 req/min, 50 req/day. Resume later (`ingest` is idempotent), lower `RAG_EMBEDDING_BATCH_SIZE`, or use a paid model. |
+| `429` while ingesting | Free tier: 20 req/min, 50 req/day. Resume later (`ingest` is idempotent), lower `RAG_EMBEDDING_BATCH_SIZE`, or switch to the free local backend (`RAG_EMBEDDING_BACKEND=local`), which uses no provider quota. |
 | `Chroma query failed` | Delete `data/rag_index/` and run `ingest --rebuild`. |
 | `Expected operand value to be an int or a float` | Chroma only compares numbers. Use `deadline_ordinal` (the schema stores `date.toordinal()`), `--deadline-after/--deadline-before`, or rebuild a legacy index that only has ISO `deadline` strings. |
-| Answers are the extractive list | `RAG_LLM_MODEL` empty, the free model was rate-limited, or it returned nothing. Check the warning; set a paid model for reliable answers. |
+| Answers are the extractive list | `RAG_LLM_MODEL` empty, the free model was rate-limited, or it returned nothing. Check the warning; retry when the free quota resets or configure another `:free` model in `RAG_LLM_FALLBACK_MODEL`. |
 | `manifest model ... differs` | The embedding model changed; run `ingest --rebuild`. |
 | OpenRouter returns `No auth credentials found` | Set `OPENROUTER_API_KEY` (or `RAG_LLM_API_KEY`) in `.env`. |
 | OpenRouter returns `model not found` | Use the `openrouter/<vendor>/<model>` id from openrouter.ai/models. |

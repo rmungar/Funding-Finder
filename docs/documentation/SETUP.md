@@ -1,8 +1,8 @@
 # Setup and Local Usage — Funding Finder
 
-> **Verified on 2026-12-11.** These instructions were checked against the repository at
+> **Verified on 2026-12-12.** These instructions were checked against the repository at
 > that date: `python scripts/smoke_test.py` passes, `python -m pytest -q` reports
-> `79 passed`, and the CLI pause/resume flow completes in mock mode.
+> `84 passed`, and the CLI pause/resume flow completes in mock mode.
 >
 > The technical docs are in English. The Spanish documentation tracker is
 > [`docs/documentation/README.md`](README.md). The full documentation index is
@@ -67,7 +67,9 @@ OPENROUTER_API_KEY=<your-openrouter-key>
 RAG_EMBEDDING_BACKEND=openrouter
 RAG_EMBEDDING_MODEL=nvidia/nemotron-3.5-embed-1b:free
 RAG_EMBEDDING_BATCH_SIZE=2048
-RAG_LLM_MODEL=openrouter/particle-ai/particle-1:free
+RAG_LLM_MODEL=openrouter/meta/muse-ember-1.1:free
+RAG_LLM_FALLBACK_MODEL=openrouter/nvidia/nemotron-3.5-super-vl:free
+RAG_LLM_MAX_TOKENS=3000
 ```
 
 Useful switches:
@@ -77,6 +79,7 @@ Useful switches:
 | `RAG_AGENT_ENABLED` | `0` | `1` makes the agent retrieve real opportunities instead of mock data. |
 | `RAG_EMBEDDING_BACKEND` | `openrouter` | `local` uses `Qwen/Qwen3-Embedding-0.6B` on your machine. |
 | `RAG_LLM_MODEL` | empty | Empty disables chat models and uses deterministic extraction/matching. |
+| `RAG_LLM_MAX_TOKENS` | `700` | Raise to ~`3000` for the free models: with 700 they return empty completions. The measured run used 3000. |
 | `RAG_AGENT_RESULT_LIMIT` | `10` | Number of retrieved opportunities fed to the agent. |
 
 Every `RAG_*` variable and its default is defined in
@@ -156,32 +159,31 @@ python -m pytest -q              # unit and integration tests
 Expected results at the time of writing:
 
 - `scripts/smoke_test.py` ends with `Walking skeleton OK.`
-- `pytest` reports `79 passed`.
+- `pytest` reports `84 passed`.
 
 The smoke test forces `RAG_AGENT_ENABLED=0` and writes to a temporary directory, so it
 does not touch the real index or `data/runs/`.
 
-## 7. Known caveat: import-time behaviour in `agent/llm.py`
+## 7. Import-time behaviour in `agent/llm.py` (fixed 2026-12-12)
 
-This is important for setup and for any measurement:
+Earlier versions of this file executed code at module top level:
 
-- Importing `agent.llm` executes code at module top level.
-- If `OPENROUTER_API_KEY` is missing, the module calls `sys.exit(...)`.
-- A stray block at the end of the file performs a chat completion and prints the answer
-  **when the module is imported**.
+- If `OPENROUTER_API_KEY` was missing, the module called `sys.exit(...)`.
+- A stray block at the end of the file performed a chat completion and printed the
+  answer **when the module was imported**.
 
-Consequences:
+Both were removed on 2026-12-12. Importing `agent.llm` now only defines functions; a
+missing key surfaces as `LLMNotConfiguredError` when a call is attempted, and the
+deterministic fallback handles it. Earlier behaviour had these consequences:
 
-1. Any path that imports extraction or matching — including a mock-mode pipeline run —
-   currently needs a valid key.
-2. The first import can make one **untracked** chat request, in addition to the calls
+1. Any path that imported extraction or matching — including a mock-mode pipeline run —
+   needed a valid key.
+2. The first import could make one **untracked** chat request, in addition to the calls
    counted in `RunState.usage`.
-3. Importing the module with an invalid key raises `openai.AuthenticationError`.
 
-This is a code bug, not an intended feature. It is documented in
-[`docs/documentation/ARCHITECTURE.md` §9](ARCHITECTURE.md#9-known-implementation-risks-verified) and
-must be fixed before publishing token/call measurements. This documentation change does
-not modify application code.
+Historical note: [`docs/documentation/ARCHITECTURE.md` §9](ARCHITECTURE.md#9-known-implementation-risks-verified)
+records the issue for traceability. Measurements below were taken after the fix, so
+`RunState.usage` covers every chat request.
 
 ## 8. Optional: build and query the RAG index
 
@@ -233,8 +235,7 @@ repository.
 
 | Symptom | Likely cause | Action |
 |---|---|---|
-| `Falta OPENROUTER_API_KEY...` | No key in `.env` or environment | Add `OPENROUTER_API_KEY` to `.env`. |
-| `openai.AuthenticationError` on import | Invalid key, triggered by the import-time call | Fix the key; see §7. |
+| `LLMNotConfiguredError` | No `RAG_LLM_MODEL`, or no key in `.env` | Set `RAG_LLM_MODEL` and `OPENROUTER_API_KEY`, or rely on the deterministic fallback. |
 | `run` ends as `waiting_for_human` | `--pause` was used and no decisions exist | Run `python -m agent.cli resume <run_id>` or add decisions. |
 | `data_mode: mock` unexpectedly | `RAG_AGENT_ENABLED` is not `1`, or retrieval failed | Set `RAG_AGENT_ENABLED=1`; check `rag_status` / `rag_error`. |
 | `index_status: stale` | Index older than `RAG_INDEX_MAX_AGE_DAYS` (default 30) | Re-run `python -m src.rag.cli ingest --rebuild`. |

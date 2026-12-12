@@ -1,0 +1,67 @@
+{
+  "measured_at": "2026-12-12T17:50:28+0100",
+  "run_id": "caf433b5",
+  "profile": {
+    "description": "Pyme hotelera rural que quiere digitalizar reservas y mejorar la eficiencia energetica",
+    "sector": "turismo y hosteleria",
+    "stage": "consolidada",
+    "location": "Canarias, Espana",
+    "budget": "120000 EUR"
+  },
+  "settings": {
+    "RAG_LLM_MODEL": "openrouter/meta/muse-ember-1.1:free",
+    "RAG_LLM_FALLBACK_MODEL": "openrouter/nvidia/nemotron-3.5-super-vl:free",
+    "RAG_LLM_MAX_TOKENS": "3000",
+    "RAG_AGENT_RESULT_LIMIT": "10",
+    "RAG_AGENT_GENERATE_ANSWER": "1",
+    "RAG_AGENT_BATCH_MATCHING": "1",
+    "RAG_CACHE_ENABLED": "0",
+    "RAG_EMBEDDING_BACKEND": "local",
+    "RAG_LLM_TIMEOUT": "90",
+    "RAG_LLM_MAX_RETRIES": "2"
+  },
+  "status": "done",
+  "data_mode": "rag",
+  "index_status": "ok",
+  "extraction_status": "ok",
+  "matching_status": "ok",
+  "opportunities": 10,
+  "included": 10,
+  "criteria": {
+    "met": 9,
+    "unclear": 32,
+    "not_met": 0
+  },
+  "tracked_usage": {
+    "calls": 25,
+    "tokens": 106461,
+    "models": {
+      "openrouter/meta/muse-ember-1.1:free": 25
+    },
+    "cache_hits": 0
+  },
+  "successful_completion_calls": 25,
+  "completion_tokens": 106461,
+  "completion_cost_usd": 0.0,
+  "served_models": {
+    "meta/muse-ember-1.1:free": 25
+  },
+  "answer_calls": 1,
+  "answer_tokens": 0,
+  "answer_cost_usd": 0.0,
+  "answer_usage": [
+    {
+      "model": null,
+      "usage": {}
+    }
+  ],
+  "totals": {
+    "provider_attempts": 26,
+    "successful_responses": 26,
+    "tokens": 106461,
+    "cost_usd": 0.0,
+    "wall_clock_seconds": 329.53
+  },
+  "rag_answer_chars": 7269,
+  "errors": []
+}

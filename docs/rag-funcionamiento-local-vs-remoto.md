@@ -241,7 +241,9 @@ Leyendo el `.env` (sin exponer la clave):
 RAG_EMBEDDING_BACKEND=local
 RAG_EMBEDDING_MODEL=Qwen/Qwen3-Embedding-0.6B
 RAG_EMBEDDING_DEVICE=auto
-RAG_LLM_MODEL=openrouter/particle-ai/particle-1:free
+RAG_LLM_MODEL=openrouter/meta/muse-ember-1.1:free
+RAG_LLM_FALLBACK_MODEL=openrouter/nvidia/nemotron-3.5-super-vl:free
+RAG_LLM_MAX_TOKENS=3000
 RAG_AGENT_ENABLED=1
 RAG_AGENT_RESULT_LIMIT=10
 RAG_TOP_K=5
@@ -398,7 +400,7 @@ El propio proyecto está diseñado para que esto sea aceptable: el RAG es una **
 5. **Volver al modo LLM**:
 
    ```powershell
-   $env:RAG_LLM_MODEL="openrouter/particle-ai/particle-1:free"
+   $env:RAG_LLM_MODEL="openrouter/meta/muse-ember-1.1:free"
    ```
 
 ---
