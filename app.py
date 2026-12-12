@@ -54,7 +54,7 @@ from ui.results import _loading, _notice, render_results
 from ui.styles import CSS
 
 INDEX_REPO = os.environ.get("INDEX_REPO", "carlosfr05/funding_finder_index")
-MODEL = os.environ.get("MODEL", "openrouter/free")
+MODEL = os.environ.get("MODEL", "openrouter/meta/muse-ember-1.1:free")
 
 COLLECTION = None  # set in main()
 CLIENT = None
