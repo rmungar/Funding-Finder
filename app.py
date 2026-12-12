@@ -51,6 +51,13 @@ from i18n import LANG, choices
 from profile import read_document, summarize
 from rag import ask, make_chat_prompt, retrieve
 from ui.results import _loading, _notice, render_results
+from ui.review import (
+    choices as review_choices,
+    confirm as confirm_review,
+    new_review_state,
+    record_decision,
+    status as review_status,
+)
 from ui.styles import CSS
 
 INDEX_REPO = os.environ.get("INDEX_REPO", "carlosfr05/funding_finder_index")
@@ -125,16 +132,47 @@ def run(lang, country, sector, beneficiary, funding_type, only_open):
     t = LANG[lang]
     busy = gr.update(value=t["searching"], interactive=False)
     idle = gr.update(value=t["button"], interactive=True)
-    yield _loading(t), busy
+    hidden = gr.update(visible=False)
+    yield _loading(t), busy, {"pairs": [], "decisions": {}}, hidden, hidden, hidden
     try:
         pairs = retrieve(COLLECTION, country, sector, beneficiary, funding_type, only_open)
     except Exception as exc:  # index down, bad filter, empty collection
-        yield _notice(t["index_error"].format(err=f"{type(exc).__name__}: {exc}")), idle
+        yield (
+            _notice(t["index_error"].format(err=f"{type(exc).__name__}: {exc}")),
+            idle,
+            {"pairs": [], "decisions": {}},
+            hidden,
+            hidden,
+            hidden,
+        )
         return
     if not pairs:
-        yield _notice(t["no_results"]), idle
+        yield _notice(t["no_results"]), idle, {"pairs": [], "decisions": {}}, hidden, hidden, hidden
         return
-    yield render_results(pairs, lang), idle
+    state = new_review_state(pairs)
+    labels = review_choices(state)
+    yield (
+        render_results(pairs, lang),
+        idle,
+        state,
+        gr.update(choices=labels, value=labels[0] if labels else None, visible=True),
+        gr.update(visible=True),
+        gr.update(value=review_status(state, lang), visible=True),
+    )
+
+
+def record_review(lang, state, opportunity, action, rationale):
+    """Persist one human decision in the Gradio session state."""
+    updated = record_decision(state, opportunity, action, rationale)
+    return updated, review_status(updated, lang)
+
+
+def confirm_human_review(lang, state):
+    """Block the report until every retrieved opportunity has been reviewed."""
+    report, message = confirm_review(state, lang)
+    if report is None:
+        return "", message
+    return report, message
 
 
 def chat_reply(lang, message, history, file=None):
@@ -279,12 +317,68 @@ def build_ui():
                 note = gr.Markdown(LANG["en"]["note"])
                 button = gr.Button(LANG["en"]["button"], variant="primary")
                 results = gr.HTML()
+                with gr.Group(visible=False) as review_panel:
+                    review_title = gr.Markdown(LANG["en"]["review_title"])
+                    review_opportunity = gr.Dropdown(
+                        choices=[],
+                        label=LANG["en"]["review_opportunity"],
+                        interactive=True,
+                        visible=True,
+                    )
+                    review_action = gr.Radio(
+                        choices=[
+                            (LANG["en"]["review_accept"], "accept"),
+                            (LANG["en"]["review_edit"], "edit"),
+                            (LANG["en"]["review_reject"], "reject"),
+                        ],
+                        value="accept",
+                        label=LANG["en"]["review_action"],
+                    )
+                    review_rationale = gr.Textbox(
+                        label=LANG["en"]["review_rationale"],
+                        placeholder=LANG["en"]["review_rationale_placeholder"],
+                    )
+                    review_record_button = gr.Button(
+                        LANG["en"]["review_record"],
+                        variant="secondary",
+                    )
+                    review_status_text = gr.Markdown()
+                    review_confirm_button = gr.Button(
+                        LANG["en"]["review_confirm"],
+                        variant="primary",
+                    )
+                    review_report = gr.Markdown()
+
+                review_state = gr.State({"pairs": [], "decisions": {}})
 
                 button.click(
                     run,
                     inputs=[lang, country, sector, beneficiary, funding_type, only_open],
-                    outputs=[results, button],
+                    outputs=[
+                        results,
+                        button,
+                        review_state,
+                        review_opportunity,
+                        review_panel,
+                        review_status_text,
+                    ],
                     show_progress=False,
+                )
+                review_record_button.click(
+                    record_review,
+                    inputs=[
+                        lang,
+                        review_state,
+                        review_opportunity,
+                        review_action,
+                        review_rationale,
+                    ],
+                    outputs=[review_state, review_status_text],
+                )
+                review_confirm_button.click(
+                    confirm_human_review,
+                    inputs=[lang, review_state],
+                    outputs=[review_report, review_status_text],
                 )
             with gr.Tab("Chat"):
                 with gr.Row():
@@ -514,6 +608,22 @@ def build_ui():
                 gr.update(value=t["pipeline_refresh"]),
                 gr.update(value=t["pipeline_warning"]),
                 gr.update(value=t["pipeline_confirm"]),
+                gr.update(value=t["review_title"]),
+                gr.update(label=t["review_opportunity"]),
+                gr.update(
+                    label=t["review_action"],
+                    choices=[
+                        (t["review_accept"], "accept"),
+                        (t["review_edit"], "edit"),
+                        (t["review_reject"], "reject"),
+                    ],
+                ),
+                gr.update(
+                    label=t["review_rationale"],
+                    placeholder=t["review_rationale_placeholder"],
+                ),
+                gr.update(value=t["review_record"]),
+                gr.update(value=t["review_confirm"]),
             )
 
         lang.change(
@@ -529,7 +639,9 @@ def build_ui():
                      pipeline_ingest_description, ingest_button, pipeline_embed_title,
                      pipeline_embed_description, embed_button, pipeline_status_title,
                      pipeline_status_description, refresh_button, ingest_warning,
-                     confirm_button],
+                     confirm_button, review_title, review_opportunity,
+                     review_action, review_rationale, review_record_button,
+                     review_confirm_button],
         )
         theme_mode.change(
             fn=None,

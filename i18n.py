@@ -30,6 +30,16 @@ LANG = {
                 "skipped when you pick EU.",
         "no_results": "No opportunity in the index matches this combination. "
                       "Try removing a filter.",
+        "review_title": "## Human review",
+        "review_opportunity": "Opportunity",
+        "review_action": "Decision",
+        "review_accept": "Accept",
+        "review_edit": "Edit",
+        "review_reject": "Reject",
+        "review_rationale": "Rationale",
+        "review_rationale_placeholder": "Explain the decision...",
+        "review_record": "Record decision",
+        "review_confirm": "Confirm review",
         "index_error": "Could not query the index ({err}). Please try again.",
         "llm_error": "The model did not answer ({err}). Free models are rate-limited; "
                      "try again in a minute.",
@@ -118,6 +128,16 @@ LANG = {
                 "*Appels ouverts uniquement* est ignoré si vous choisissez UE.",
         "no_results": "Aucune opportunité de l'index ne correspond à cette combinaison. "
                       "Essayez de retirer un filtre.",
+        "review_title": "## Revue humaine",
+        "review_opportunity": "Opportunité",
+        "review_action": "Décision",
+        "review_accept": "Accepter",
+        "review_edit": "Modifier",
+        "review_reject": "Rejeter",
+        "review_rationale": "Motif",
+        "review_rationale_placeholder": "Expliquez la décision...",
+        "review_record": "Enregistrer la décision",
+        "review_confirm": "Confirmer la revue",
         "index_error": "Impossible d'interroger l'index ({err}). Veuillez réessayer.",
         "llm_error": "Le modèle n'a pas répondu ({err}). Les modèles gratuits sont limités ; "
                      "réessayez dans une minute.",
