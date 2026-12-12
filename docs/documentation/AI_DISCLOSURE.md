@@ -5,7 +5,8 @@
 > It does **not** invent token counts, cost savings, plan details or compliance claims.
 > Every unresolved item is marked `TODO` with the person who must provide it.
 >
-> Related documents: [`docs/documentation/README.md`](README.md) (Spanish tracker),
+> Related documents: [`docs/README.md`](../README.md) (documentation index),
+> [`docs/documentation/README.md`](README.md) (Spanish tracker),
 > [`docs/documentation/ARCHITECTURE.md`](ARCHITECTURE.md), [`docs/documentation/SETUP.md`](SETUP.md),
 > [`docs/rag.md`](../rag.md), [`docs/ai_log.md`](../ai_log.md),
 > [`docs/AI Manifest.md`](../AI%20Manifest.md).
@@ -47,7 +48,7 @@ The runtime is **provider-agnostic**:
 | Chat model (extraction, matching, RAG answer) | OpenRouter (default documentation) | `openrouter/particle-ai/particle-1:free` in the root README and `docs/ai_log.md` | Structured extraction and criterion matching; final RAG answer | Free-tier variant (`:free` suffix) | `README.md`, `docs/ai_log.md`, `RAG_LLM_MODEL` |
 | Remote embedding model | OpenRouter | `nvidia/nemotron-3.5-embed-1b:free` | Query/document embeddings when `RAG_EMBEDDING_BACKEND=openrouter` | Free-tier variant (`:free` suffix) | `src/rag/config.py` (`DEFAULT_REMOTE_EMBEDDING_MODEL`) |
 | Local embedding model | Local, via `sentence-transformers` | `Qwen/Qwen3-Embedding-0.6B` | Embeddings when `RAG_EMBEDDING_BACKEND=local` | Open-weight model | `src/rag/config.py` (`DEFAULT_EMBEDDING_MODEL`) |
-| UI chat model (Space only) | OpenRouter | `openrouter/free` (`MODEL` env var) | Document summary and RAG answers in `app.py` | Free-tier router; the actual model varies | `app.py` line 54 |
+| UI chat model (Space only) | OpenRouter | `openrouter/free` (`MODEL` env var) | Document summary and RAG answers in `app.py` | Free-tier router; the actual model varies | `MODEL` in `app.py` |
 | Legacy/import-time chat call | OpenRouter | `openrouter/free` (`OPENROUTER_MODEL`) | None intended; stray module-level call in `agent/llm.py` | Free-tier router | `agent/llm.py` (see §7) |
 
 Observation from a local import test on **2026-12-11**: `openrouter/free` reported the
@@ -117,15 +118,16 @@ The team keeps a per-session log in [`docs/ai_log.md`](../ai_log.md) and a summa
 
 | Date | Person | Tool / model | Declared tier | Task |
 |---|---|---|---|---|
+| 2026-11-07 | Team | Claude Sonnet 5.5 | Free tier | Project analysis, suggestions and architecture overview |
 | 2026-11-18 | Team | OpenCode (DeepSeek V4.1 Flash Free) | Free tier | Walking skeleton: repo setup, state, pipeline, mock steps, UI, smoke test, README |
 | 2026-11-27 | Team | OpenCode (DeepSeek V4.1 Flash Free) | Free tier | RAG layer: ingestion, embeddings, Chroma + BM25 retrieval, grounded answers, tests, docs |
+| 2026-11-30 | Team | OpenCode (DeepSeek V4.1 Flash Free) | Free tier | RAG production readiness: extraction, matching, eval harness, tests, `doctor`/CLI and docs |
+| 2026-11-30 | Team | OpenCode (DeepSeek V4.1 Flash Free) | Free tier | RAG without a local GPU: remote embeddings, regex chunking, backend switch and docs |
 | 2026-12-11 | Team | OpenCode (DeepSeek V4.1 Flash Free) | Free tier | Hackathon documentation: architecture, setup, AI disclosure, Spanish tracker |
+| 2026-12-12 | Team | OpenCode (DeepSeek V4.1 Flash Free) | Free tier | Documentation cleanup: index, dated snapshots, link/count reconciliation, paid-model reference removed |
 
-Also declared in `docs/AI Manifest.md`:
-
-| Model | Declared tier | Task |
-|---|---|---|
-| Claude Sonnet 5.5 | Free tier | Project analysis, suggestions and architecture overview |
+[`docs/ai_log.md`](../ai_log.md) is the canonical, detailed log; this table is a
+summary, and [`docs/AI Manifest.md`](../AI%20Manifest.md) adds the runtime models.
 
 `TODO — Integrante 1`: confirm every row (tool, model version, date, tier) and add any
 missing AI tool used for code, prompts, tests, copy or design. The declaration must be
@@ -248,11 +250,12 @@ embedding option. However:
 zero-spend limit, remove any paid model from documentation and configuration, and keep
 evidence (screenshot or dashboard note) outside the public repository.
 
-> **Compliance warning.** [`docs/ai_log.md`](../ai_log.md) currently names
-> `openrouter/openai/gpt-4o-mini` as a “paid swap for demos”. That is not allowed for
-> runtime use under the Equal Access AI Policy. Remove the recommendation before
-> submission and confirm with the team that the paid model was never used in a demo or
-> judged run. If it was used, disclose it and replace it.
+> **Compliance note (updated 2026-12-12).** The paid-model recommendation was removed
+> from [`docs/ai_log.md`](../ai_log.md) and [`docs/rag.md`](../rag.md); the public docs
+> now only show free-tier defaults. The team still has to confirm that no paid model was
+> used in a demo or judged run. If it was used, disclose it and replace it before
+> submission. Removing the recommendation does not by itself prove the model was never
+> used.
 
 ## 7. Known blocker for accurate disclosure
 
@@ -280,7 +283,7 @@ incomplete.** The fix is out of scope for this documentation change; it is recor
 | Bias check across country/sector/profile completeness | Responsible AI | Integrante 2 | TODO |
 | User testing notes and failure cases | Human Judgment / Responsible AI | Integrante 2 | TODO |
 | Remove or document the import-time call | Reliability / Disclosure | Integrante 2 | TODO |
-| Remove the paid-model reference and confirm it was never used | Equal Access compliance | Integrante 2 | TODO |
+| Confirm the paid model was never used (reference already removed on 2026-12-12) | Equal Access compliance | Integrante 2 | IN PROGRESS |
 | Confirm no secrets in repo and video | Submission | Both | TODO |
 
 ## 9. Disclosure checklist before submission

@@ -1,5 +1,10 @@
 # Cinco ideas de solución para el reto AI Agents for Founders
 
+> **Documento interno de ideación (nov 2026).** No forma parte del paquete de
+> entrega. La idea elegida y su implementación están en
+> [`documentation/ARCHITECTURE.md`](documentation/ARCHITECTURE.md). Índice:
+> [`README.md`](README.md).
+
 Nov 8, 2026 · @Raul
 
 ## Introducción

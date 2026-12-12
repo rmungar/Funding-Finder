@@ -6,7 +6,9 @@
 > Face Space is labelled as such.
 >
 > For the Spanish documentation tracker and submission checklist, see
-> [`docs/documentation/README.md`](README.md).
+> [`docs/documentation/README.md`](README.md). For the full documentation index
+> (canonical sources, dated index snapshots and internal material), see
+> [`docs/README.md`](../README.md).
 
 ## 1. What the system does
 

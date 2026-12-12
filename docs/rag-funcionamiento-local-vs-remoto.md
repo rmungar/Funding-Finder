@@ -1,6 +1,11 @@
 # RAG de Funding Finder: qué se hace en local, qué sale a Internet y cómo ahorrar peticiones a OpenRouter
 
 > Documento explicativo del funcionamiento real del RAG implementado en `src/rag/` y de su integración con el agente (`agent/`). El objetivo es dejar claro **qué cómputo ocurre en tu máquina**, **qué cruza la red**, **cuántas peticiones consume cada operación** y **qué se puede mover a local o resolver sin ningún modelo de IA** para no gastar la cuota de OpenRouter.
+>
+> **Guía derivada.** Este documento resume [`rag.md`](rag.md), que es la fuente
+> canónica. Verificado el 2026-12-11; si hay discrepancia, manda `rag.md`. Las
+> cifras de chunks son snapshots fechados: ver
+> [`README.md` § Index snapshots](README.md#index-snapshots-dated-numbers).
 
 ---
 
@@ -10,7 +15,7 @@
 |---|---|---|---|
 | Descarga del corpus | Se baja el parquet de Hugging Face | Sí (solo la primera vez, luego caché) | No |
 | Normalización + chunking | Limpieza, metadatos, troceado | No | No |
-| Embeddings del corpus | Vectorizar ~43k chunks | **Solo si `RAG_EMBEDDING_BACKEND=openrouter`** | Sí (modelo de embeddings) |
+| Embeddings del corpus | Vectorizar el corpus (~43k chunks con el build local de Qwen; ~31,5k en el índice publicado) | **Solo si `RAG_EMBEDDING_BACKEND=openrouter`** | Sí (modelo de embeddings) |
 | Almacenamiento | Chroma persistente en `data/rag_index/` | No | No |
 | Búsqueda | Filtros + vector + BM25 + RRF | Solo el embedding de la consulta si el backend es remoto | Solo el embedding |
 | Extracción de requisitos | Texto → criterios estructurados | Sí si hay `RAG_LLM_MODEL` | Sí (LLM) |
@@ -82,7 +87,7 @@ python -m src.rag.cli ingest --rebuild
 4. **Embeddings** (`build_embedder`).
    - `RAG_EMBEDDING_BACKEND=local` → `Qwen/Qwen3-Embedding-0.6B` en `sentence-transformers`. **0 peticiones a OpenRouter.**
    - `RAG_EMBEDDING_BACKEND=openrouter` → peticiones por lotes a OpenRouter. **Sí consume cuota.**
-   - El corpus completo son ~21.375 filas y ~42.852 chunks con el tokenizer de Qwen (~31k con el tokenizer regex). El coste en peticiones depende del tamaño de lote:
+   - El corpus completo son ~21.375 filas y ~42.852 chunks con el tokenizer de Qwen en el build local del 27 nov (~31,5k en el índice publicado del 11 dic, que usa el tokenizer regex). El coste en peticiones depende del tamaño de lote:
 
    | Backend | `RAG_EMBEDDING_BATCH_SIZE` | Peticiones aproximadas del corpus completo |
    |---|---|---|
@@ -210,7 +215,7 @@ Si se desactiva el LLM (`RAG_LLM_MODEL=`), el coste es **0 peticiones** y se usa
 | `huggingface.co` | `ingest` (primera vez o `--force-download`) | Descargar el parquet del corpus | No |
 | OpenRouter `/embeddings` | `ingest` y cada `search`/`ask` **solo si** `RAG_EMBEDDING_BACKEND=openrouter` | Vectorizar chunks y consultas | Sí |
 | OpenRouter `/chat/completions` | Si `RAG_LLM_MODEL` no está vacío | Respuesta final, extracción, matching | Sí |
-| APIs públicas (BDNS, EU, FR) | Pipeline de ingesta semanal (`run_weekly.py`, `run_eu_weekly.py`), **no el RAG** | Traer convocatorias nuevas | No |
+| APIs públicas (BDNS, EU, FR) | Pipeline de ingesta semanal (`run_weekly.py`), **no el RAG** | Traer convocatorias nuevas | No |
 
 ### No sale (se queda en local)
 
@@ -246,7 +251,7 @@ RAG_USE_RRF=1
 
 Implicaciones:
 
-- **Los embeddings ya son locales**: la ingesta y cada búsqueda no gastan OpenRouter. El índice existente (42.852 chunks, dimensión 1024) se construyó con Qwen local.
+- **Los embeddings ya son locales**: la ingesta y cada búsqueda no gastan OpenRouter. El build local del 27 nov (42.852 chunks, dimensión 1024) se construyó con Qwen; el índice publicado del 11 dic usa embeddings remotos y 2048 dimensiones, así que no son intercambiables.
 - **El LLM sí es remoto**: respuesta final, extracción y matching consumen la cuota gratuita.
 - **El agente está activado**: cada ejecución completa hace ~21 peticiones de chat con el límite por defecto.
 

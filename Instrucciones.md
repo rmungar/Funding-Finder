@@ -1,14 +1,33 @@
-# Instrucciones de ejecución
+# Instrucciones de ejecución — ingesta de datos
+
+Guía rápida en español para cargar convocatorias en local. La referencia
+canónica, con el pipeline del agente y el RAG, es
+[`docs/documentation/SETUP.md`](docs/documentation/SETUP.md).
+
+> **Última revisión:** 12 de diciembre de 2026. Las versiones anteriores
+> mencionaban `run_eu_weekly.py` y una base de datos por fuente; ambos ya no
+> existen. Ahora hay un único script (`run_weekly.py`) y un único DuckDB.
 
 ## Requisitos
 
-- Windows con PowerShell
-- Python 3.11 o 3.12
-- Acceso a Internet para consultar las API públicas
+- Python 3.11 o superior (probado en 3.12 y 3.14).
+- Git.
+- Acceso a Internet para consultar las APIs públicas.
+- No hacen falta credenciales: BDNS, EU Funding & Tenders y las ayudas
+  francesas se consultan con endpoints públicos.
 
 ## Preparar el entorno virtual
 
-Desde la carpeta `AI-Agents-For-Founders-Challenge`:
+Linux / macOS:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+Windows PowerShell:
 
 ```powershell
 py -3.12 -m venv .venv
@@ -22,65 +41,90 @@ permite que los scripts encuentren el comando `dbt`.
 
 ## Configuración
 
-Los valores predeterminados guardan cada fuente en su propio archivo DuckDB:
-
-- BDNS: `data/bdns.duckdb`
-- EU Funding & Tenders: `data/eu_funding.duckdb`
-
-Para cambiar las rutas, añade estas variables a `.env`:
+Todo se guarda en **un único archivo DuckDB** (`data/funding.duckdb` por
+defecto). Las rutas y ventanas de carga se pueden cambiar en `.env`:
 
 ```dotenv
-BDNS_DUCKDB_PATH=data/bdns.duckdb
-EU_FUNDING_DUCKDB_PATH=data/eu_funding.duckdb
-BDNS_DBT_DIR=src/dbt
+# Rutas (opcionales)
+FUNDING_DUCKDB_PATH=data/funding.duckdb
+FUNDING_DBT_DIR=src/dbt
+DLT_PIPELINES_DIR=.dlt_pipelines
+
+# Ventana de la primera carga (por defecto: últimos 3 meses)
+FUNDING_INITIAL_DATE=2025-01-01
+BDNS_INITIAL_DATE=2025-01-01
+EU_INITIAL_DATE=2025-01-01
+FR_INITIAL_DATE=2025-01-01
+
+# Límites opcionales
+INGESTION_MAX_ITEMS=100
+INGESTION_RATE_LIMIT=9
 ```
 
-La clave pública de la API europea usa `SEDIA` por defecto; no hace falta
-configurar credenciales para estas consultas.
+Todos los valores tienen un default en [`src/config.py`](src/config.py).
 
-## Ejecutar la ingesta BDNS
+## Ejecutar la ingesta
 
-```powershell
+```bash
 python run_weekly.py
 ```
 
-El script carga BDNS en `data/bdns.duckdb` y ejecuta los modelos dbt de BDNS.
-Opciones disponibles:
+El script carga las tres fuentes (`bdns`, `eu`, `fr`), ejecuta los modelos dbt y
+escribe un manifiesto de la ejecución. Opciones:
 
-```powershell
-python run_weekly.py --max-items 20
-python run_weekly.py --initial-date 2025-01-01 --max-items 20
-python run_weekly.py --skip-dbt
-python run_weekly.py -v
+```bash
+python run_weekly.py --sources eu,fr          # solo dos fuentes
+python run_weekly.py --max-items 20           # prueba limitada
+python run_weekly.py --initial-date 2025-01-01
+python run_weekly.py --page-size 50
+python run_weekly.py --skip-dbt               # carga en crudo, sin transformar
+python run_weekly.py -v                       # log detallado
 ```
 
-`--max-items` sirve para hacer una prueba limitada. `--initial-date` establece
-la fecha inicial para la primera carga; las ejecuciones posteriores usan el
-estado guardado por dlt. `--skip-dbt` carga los datos sin transformar.
+Códigos de salida:
 
-## Ejecutar la ingesta EU Funding & Tenders
+| Código | Significado |
+|---:|---|
+| `0` | Todo correcto. |
+| `1` | Alguna fuente falló (las demás continúan). |
+| `2` | La ingesta terminó, pero dbt falló. |
 
-```powershell
-python run_eu_weekly.py
-```
-
-El script carga los resultados en `data/eu_funding.duckdb` y ejecuta solo el
-modelo dbt y las pruebas de fuente de EU. Opciones disponibles:
-
-```powershell
-python run_eu_weekly.py --max-items 20
-python run_eu_weekly.py --max-items 20 --page-size 10
-python run_eu_weekly.py --skip-dbt
-```
-
-Las búsquedas a la API europea son de solo lectura. dlt consolida los resultados
-únicamente en el DuckDB local.
+`--max-items` se queda con los registros más recientes de cada fuente y sirve
+para validar el flujo sin esperar la carga completa. `--initial-date` solo
+afecta a la primera carga; las siguientes usan el estado de dlt.
 
 ## Datos resultantes
 
-- BDNS se almacena en el esquema `raw_bdns`; sus modelos dbt son exclusivos de
-  `run_weekly.py`.
-- EU Funding & Tenders se almacena en `raw_eu_funding.opportunities`; el modelo
-  `staging.stg_eu_opportunities` se construye con `run_eu_weekly.py`.
-- Cada script usa su propio archivo DuckDB y no procesa los modelos de la otra
-  fuente.
+- `raw_bdns`: convocatorias del BDNS (España).
+- `raw_eu_funding.opportunities`: EU Funding & Tenders.
+- `raw_fr_aides`: ayudas francesas.
+- `marts.dim_opportunity`: tabla canónica que consumen el RAG y el agente.
+- `data/ingestion_runs/latest.json`: manifiesto con estado por fuente, resultado
+  de dbt y un pequeño informe de calidad.
+
+Las búsquedas a las APIs son de solo lectura. dlt consolida los resultados
+únicamente en el DuckDB local. `data/` está ignorado por git.
+
+## Después de la ingesta
+
+Reconstruye el índice RAG para que el agente vea las convocatorias nuevas:
+
+```bash
+python -m src.rag.cli ingest --rebuild
+python -m src.rag.cli stats
+```
+
+Y ejecuta el agente en modo RAG:
+
+```bash
+RAG_AGENT_ENABLED=1 python -m agent.cli run --profile profile.json --pause
+```
+
+En PowerShell:
+
+```powershell
+$env:RAG_AGENT_ENABLED = "1"
+python -m agent.cli run --profile profile.json --pause
+```
+
+El detalle de la capa RAG está en [`docs/rag.md`](docs/rag.md).

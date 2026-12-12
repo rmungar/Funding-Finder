@@ -1,5 +1,10 @@
 # Build guide: step by step for the AI agent
 
+> **Internal planning document (Nov 2026).** Generic build guide from the design
+> phase; it is not part of the submission package. For the shipped setup, use
+> [`documentation/SETUP.md`](documentation/SETUP.md). Documentation index:
+> [`README.md`](README.md).
+
 Nov 7, 2026 · @Raul
 
 ## How to use this guide

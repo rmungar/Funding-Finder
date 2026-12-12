@@ -3,7 +3,11 @@
 Retrieval-Augmented Generation over the funding corpus published in
 [`Funding-finder/Funding_Finder_Dataset`](https://huggingface.co/datasets/Funding-finder/Funding_Finder_Dataset).
 
-The implementation follows `Tutorial RAG.ipynb`:
+The implementation follows the approach prototyped in the team's original RAG
+tutorial notebook (not shipped in this repository):
+
+> Spanish companion: [`rag-funcionamiento-local-vs-remoto.md`](rag-funcionamiento-local-vs-remoto.md).
+> That file is a derived summary; this document is canonical.
 
 | Notebook step | Here |
 |---|---|
@@ -112,12 +116,13 @@ RAG_EMBEDDING_MODEL=Qwen/Qwen3-Embedding-0.6B
 ### Performance (local backend)
 
 `Qwen3-Embedding-0.6B` costs roughly **6–7 s per 256-token chunk on CPU**
-(measured on a Ryzen 7 5700G with the PyPI CPU wheel). The full parquet is
-21,375 rows and the structure-aware chunker produces **42,852 chunks** with the
+(measured on a Ryzen 7 5700G with the PyPI CPU wheel). The local build used
+21,375 rows and the structure-aware chunker produced **42,852 chunks** with the
 Qwen tokenizer (the regex dry-run underestimates the long EU/FR records), i.e.
 roughly **three days on CPU**. With the CUDA build the same ingest took
 **1,367 s (~23 min)** on an RTX 3060 (batch 32, ~0.03 s per chunk including
-chunking and Chroma writes).
+chunking and Chroma writes). These are the 2026-11-27 local figures; the
+published index is counted separately in *Index snapshots*.
 
 For the full index install a CUDA build of PyTorch (an RTX 3060 is enough).
 Pick the wheel that matches your Python and driver from
@@ -141,7 +146,7 @@ python -m src.rag.cli ingest --limit 200 --rebuild
 # inspect the chunks without calling the embedding API
 python -m src.rag.cli ingest --limit 5 --dry-run
 
-# full corpus (~21k opportunities, ~31k chunks = 31 remote requests)
+# full corpus (published index: ~22k opportunities, ~31.5k chunks)
 python -m src.rag.cli ingest --rebuild
 
 # index health (chunks, model, age, staleness, warnings)
@@ -156,6 +161,23 @@ python -m src.rag.cli doctor --no-probe   # skip the test search
 The index lives in `data/rag_index/` (`RAG_INDEX_DIR`), which is ignored by
 git together with the rest of `data/`. A `manifest.json` records the model,
 dimension, chunk parameters, row count and timestamp of the last run.
+
+### Index snapshots
+
+The repository has built the index more than once. These figures are dated and
+must not be mixed:
+
+| Snapshot | Date | Opportunities | Chunks | Embedding backend |
+|---|---|---:|---:|---|
+| Local Qwen build (RTX 3060) | 2026-11-27 | 21,375 | 42,852 | `local` (`Qwen/Qwen3-Embedding-0.6B`) |
+| Published index | 2026-12-11 | 22,048 | 31,561 | `openrouter` (`nvidia/nemotron-3.5-embed-1b:free`) |
+
+The chunk count depends on the chunker and the tokenizer, which is why the two
+builds differ. `python -m src.rag.cli stats` is the authority for the index on
+your machine; the published counts come from the current dataset/index build.
+The dropdown catalogue in
+[`filtros-desplegables-oportunidades.md`](../filtros-desplegables-oportunidades.md)
+is a dated snapshot of the published index.
 
 ### Index freshness
 
@@ -251,19 +273,18 @@ OPENROUTER_API_KEY=sk-or-v1-...
 RAG_LLM_MODEL=openrouter/particle-ai/particle-1:free
 ```
 
-Keep the `openrouter/` prefix: LiteLLM routes by prefix, so
-`RAG_LLM_MODEL=openai/gpt-4o-mini` would call OpenAI directly and fail without
-an OpenAI key. `RAG_LLM_API_BASE` is not needed for OpenRouter.
-`RAG_LLM_API_KEY` still takes precedence if both keys are set.
+Keep the `openrouter/` prefix: LiteLLM routes by prefix, so a bare
+`openai/<model>` would call OpenAI directly and fail without an OpenAI key.
+`RAG_LLM_API_BASE` is not needed for OpenRouter. `RAG_LLM_API_KEY` still takes
+precedence if both keys are set.
 
 Free chat models share the 50 requests/day free quota and are sometimes
 rate-limited upstream. A failed or empty answer falls back to the deterministic
 extractive answer with a warning, so `ask` still returns something grounded.
-For reliable answers swap one line:
-
-```dotenv
-RAG_LLM_MODEL=openrouter/openai/gpt-4o-mini   # paid, cents per answer
-```
+If the router is rate-limited, pick another **free** model from the same
+provider. Paid models are out of scope for this submission: the challenge
+forbids paid models and paid plans at runtime, and the deterministic fallback
+keeps the answer grounded when no free model is available.
 
 Other providers and a local OpenAI-compatible server:
 
@@ -304,8 +325,8 @@ different LiteLLM id:
 
 ```dotenv
 RAG_LLM_MODEL=openrouter/particle-ai/particle-1:free
-RAG_EXTRACTION_MODEL=openrouter/openai/gpt-4o-mini
-RAG_MATCHING_MODEL=openrouter/openai/gpt-4o-mini
+RAG_EXTRACTION_MODEL=openrouter/particle-ai/particle-1:free
+RAG_MATCHING_MODEL=openrouter/particle-ai/particle-1:free
 RAG_ANSWER_MODEL=            # empty: deterministic extractive answer
 ```
 

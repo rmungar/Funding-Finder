@@ -7,6 +7,7 @@
 
 ## Start here
 
+- **Documentation index:** [`docs/README.md`](docs/README.md) — reading order, canonical sources, dated index snapshots and internal material.
 - **Submission tracker (Spanish):** [`docs/documentation/README.md`](docs/documentation/README.md) — status, owners and what is still missing.
 - **Architecture:** [`docs/documentation/ARCHITECTURE.md`](docs/documentation/ARCHITECTURE.md) — verified pipeline, human checkpoint, RAG and known risks.
 - **Setup and local usage:** [`docs/documentation/SETUP.md`](docs/documentation/SETUP.md) — headless CLI, tests and optional RAG.
@@ -211,8 +212,9 @@ JSON, injects human decisions, and checks that the final report is exported.
 
 `src/rag/` indexes the parquet published in
 [`Funding-finder/Funding_Finder_Dataset`](https://huggingface.co/datasets/Funding-finder/Funding_Finder_Dataset)
-with the same chunking as `Tutorial RAG.ipynb` (256-token chunks, Chroma +
-BM25). Embeddings and answers run on free OpenRouter models by default
+with the same approach as the team's original RAG tutorial notebook (256-token
+chunks, Chroma + BM25); the notebook itself is not shipped in this repository.
+Embeddings and answers run on free OpenRouter models by default
 (`OPENROUTER_API_KEY`), so no GPU or model download is needed;
 `RAG_EMBEDDING_BACKEND=local` switches back to `Qwen3-Embedding-0.6B` on
 `sentence-transformers`. See [`docs/rag.md`](docs/rag.md) for the full guide.
@@ -261,49 +263,68 @@ python -m pytest -q
 ### Folder map
 
 ```text
-agent/
-  state.py          # RunState and serializable sub-models
-  pipeline.py       # step functions and the runner (mock or RAG data)
-  rag_bridge.py     # RAG hits -> Opportunity / grounded answer
-  extraction.py     # structured requirements (LLM JSON or deterministic)
-  matching.py       # profile vs criteria (met / unclear / not_met)
-  prompts.py        # extraction and matching prompts
-  llm.py            # LiteLLM JSON wrapper, repair retry, usage tracking
-  cli.py            # python -m agent.cli run/resume/doctor
-src/rag/
-  config.py         # RAG_* environment variables
-  dataset.py        # HF parquet download and normalization
-  chunking.py       # structure-aware 256-token chunks
-  embeddings.py     # OpenRouter remote embedder + local Qwen3 wrapper
-  store.py          # Chroma collection (cosine)
-  retriever.py      # vector + BM25 hybrid search
-  generator.py      # LiteLLM prompt and extractive fallback
-  service.py        # RagService.search() / RagService.ask()
-  cache.py          # atomic local JSON cache (extraction/matching/answers)
-  ingest.py         # ingest pipeline
-  cli.py            # python -m src.rag.cli
-data/
-  runs/             # run JSON + Markdown exports (ignored by git)
-  rag_index/        # Chroma index + manifest (ignored by git)
-  rag_cache/        # Hugging Face parquet cache (ignored by git)
-  cache/rag/        # extraction/matching/answer cache (ignored by git)
-  demo_runs/        # cached runs for judge demo mode (later)
+agent/                 # headless agent plane (the reproducible entry point)
+  state.py             # RunState and serializable sub-models
+  pipeline.py          # step functions and the runner (mock or RAG data)
+  rag_bridge.py        # RAG hits -> Opportunity / grounded answer
+  extraction.py        # structured requirements (LLM JSON or deterministic)
+  matching.py          # profile vs criteria (met / unclear / not_met)
+  prompts.py           # extraction and matching prompts
+  llm.py               # LiteLLM JSON wrapper, repair retry, usage tracking
+  cli.py               # python -m agent.cli run/resume/doctor
+src/
+  config.py            # ingestion paths and environment defaults
+  rag/                 # retrieval layer (see docs/rag.md)
+    config.py          # RAG_* environment variables
+    dataset.py         # HF parquet download and normalization
+    chunking.py        # structure-aware 256-token chunks
+    embeddings.py      # OpenRouter remote embedder + local Qwen3 wrapper
+    store.py           # Chroma collection (cosine)
+    retriever.py       # vector + BM25 hybrid search
+    filters.py         # exact metadata filters extracted from the question
+    locations.py       # city/region tags derived from the call text
+    generator.py       # LiteLLM prompt and extractive fallback
+    service.py         # RagService.search() / RagService.ask()
+    cache.py           # atomic local JSON cache (extraction/matching/answers)
+    ingest.py          # ingest pipeline
+    cli.py             # python -m src.rag.cli
+  extraction/          # source clients: BDNS_API.py, bdns_dlt.py, EU_API.py,
+                       # eu_dlt.py, fr_dlt.py
+  dbt/                 # dbt project: staging, marts, snapshots, profiles
+run_weekly.py          # manual ingestion of BDNS, EU and French aids
+data/                  # ignored by git
+  runs/                # run JSON + Markdown exports
+  rag_index/           # Chroma index + manifest
+  rag_cache/           # Hugging Face parquet cache
+  cache/rag/           # extraction/matching/answer cache
+  ingestion_runs/      # ingestion manifests (latest.json + timestamped copies)
 docs/
-  ai_log.md         # AI tools and models used while building
-  AI Manifest.md    # summary table of AI usage
-  rag.md            # RAG architecture, usage and troubleshooting
+  README.md            # documentation index: reading order and canonical sources
+  documentation/       # submission package: tracker, architecture, setup, disclosure
+  rag.md               # canonical RAG guide
+  ai_log.md            # AI tools and models used while building
+  AI Manifest.md       # summary tables of building and runtime models
+  internal material    # challenge brief, project plans, ideas, build guide
 scripts/
-  smoke_test.py       # headless end-to-end check
-  rag_smoke_test.py   # RAG ingest + search + answer check
-  rag_quality_test.py # index, retrieval, filters, agent and CLI checks
-  rag_eval.py         # reproducible retrieval/extraction/matching evaluation
+  smoke_test.py        # headless end-to-end check
+  rag_smoke_test.py    # RAG ingest + search + answer check
+  rag_quality_test.py  # index, retrieval, filters, agent and CLI checks
+  rag_eval.py          # reproducible retrieval/extraction/matching evaluation
+ui/                    # Gradio styles and result rendering (Space only)
+app.py                 # Hugging Face Space entry point (needs files outside this repo)
+catalog.py, i18n.py, profile.py, rag.py, pipeline.py
+                       # Space-only modules; not used by the headless agent
 tests/
-  test_extraction.py  # deterministic + mocked LLM JSON, repair, fallback
-  test_matching.py    # met / unclear / not_met and safety guards
-  test_pipeline_rag.py# RAG pipeline, empty index, strict mode, staleness
-  test_rag_service.py # stats / doctor / search / ask contract
+  test_extraction.py   # deterministic + mocked LLM JSON, repair, fallback
+  test_matching.py     # met / unclear / not_met and safety guards
+  test_pipeline.py     # Space workflow-dispatch request shape
+  test_pipeline_rag.py # RAG pipeline, empty index, strict mode, staleness
+  test_rag_bridge.py   # RAG hits -> Opportunity bridge
+  test_rag_service.py  # stats / doctor / search / ask contract
   test_rag_optimizations.py # query/content cache, batch matching, answer cache
-.github/workflows/rag.yml  # model-free smoke + eval + pytest
+  test_rag_config.py, test_rag_embeddings.py, test_rag_filters.py,
+  test_rag_generator.py
+.github/workflows/     # ingestion, index build and model-free RAG checks
 requirements.txt
 ```
 

@@ -1,9 +1,9 @@
 """Central configuration for Funding Finder.
 
 All paths and environment variables are resolved here so the ingestion
-scripts, dbt and the Streamlit app agree on one DuckDB file and one set of
-defaults. Values are read at call time (not import time) so tests can point
-the app at a temporary database with an environment variable.
+scripts, dbt and the agent agree on one DuckDB file and one set of defaults.
+Values are read at call time (not import time) so tests can point the app at a
+temporary database with an environment variable.
 """
 
 from __future__ import annotations

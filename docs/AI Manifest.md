@@ -1,16 +1,34 @@
 # AI Manifest
 
-### This document will contain all information about which AI Models have been used and what they've been used for. Model's tiers will aslo be disclosed if relevant with each entry.
+Summary of the AI models and tools used to **build** Funding Finder and the
+models the agent uses at **runtime**. The detailed, per-session log is
+[`docs/ai_log.md`](ai_log.md); this file is the short view for the submission.
 
+## 1. AI-assisted building
 
-Detailed, per-session entries live in [`docs/ai_log.md`](ai_log.md). This table is the summary view.
+| Date | Tool / model | Tier | Task |
+|---|---|---|---|
+| 2026-11-07 | Claude Sonnet 5.5 | Free tier | Project analysis, suggestions and architecture overview. |
+| 2026-11-18 | OpenCode (DeepSeek V4.1 Flash Free) | Free tier | Walking skeleton: state, pipeline, mock steps, UI, smoke test and docs. |
+| 2026-11-27 | OpenCode (DeepSeek V4.1 Flash Free) | Free tier | RAG layer: HF parquet ingestion, Qwen3 embeddings, Chroma + BM25 retrieval, grounded answers and `docs/rag.md`. |
+| 2026-11-30 | OpenCode (DeepSeek V4.1 Flash Free) | Free tier | RAG production readiness: extraction, evidence-based matching, eval harness, tests, `doctor`/CLI and docs. |
+| 2026-11-30 | OpenCode (DeepSeek V4.1 Flash Free) | Free tier | RAG without a local GPU: remote OpenRouter embeddings, regex chunking, backend switch and docs. |
+| 2026-12-11 | OpenCode (DeepSeek V4.1 Flash Free) | Free tier | Hackathon documentation: verified architecture, setup, AI disclosure and Spanish tracker. |
+| 2026-12-12 | OpenCode (DeepSeek V4.1 Flash Free) | Free tier | Documentation cleanup: `docs/` index, dated index snapshots, internal-reference banners and removal of the paid-model recommendation. |
 
-|Model|Tier|Task|
-|-----|----|----|
-|Claude Sonnet 5.5|Free Tier|Project Analysis, Suggestions and Architecture Overview|
-|OpenCode (DeepSeek V4.1 Flash Free)|Free Tier|Walking skeleton: state, pipeline, Streamlit UI, smoke test and docs|
-|OpenCode (DeepSeek V4.1 Flash Free)|Free Tier|RAG production readiness: extraction, evidence-based matching, eval harness, tests, doctor/CLI and docs|
-|OpenCode (DeepSeek V4.1 Flash Free)|Free Tier|Hackathon documentation: verified architecture, setup, AI disclosure and Spanish tracker|
-||||
-||||
-||||
+## 2. Runtime models
+
+Model IDs are the documented defaults. The code does not enforce a free-only
+policy, so the team must verify every key on the provider dashboard before
+submission (see [`documentation/AI_DISCLOSURE.md`](documentation/AI_DISCLOSURE.md) §6).
+
+| Model | Provider | Access type (declared) | Role |
+|---|---|---|---|
+| `nvidia/nemotron-3.5-embed-1b:free` | OpenRouter | Free-tier variant | Document and query embeddings (default backend). |
+| `openrouter/particle-ai/particle-1:free` | OpenRouter | Free-tier variant | Structured extraction, criterion matching and the optional RAG answer. |
+| `Qwen/Qwen3-Embedding-0.6B` | Local, `sentence-transformers` | Open-weight | Optional local embeddings (`RAG_EMBEDDING_BACKEND=local`). |
+| `openrouter/free` | OpenRouter | Free-tier router | Space only (`MODEL` in `app.py`); the actual model varies. |
+
+Runtime choices and their per-stage overrides are documented in
+[`rag.md` § Configure the LLM](rag.md#configure-the-llm). No paid model is part
+of the submitted runtime.

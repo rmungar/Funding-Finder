@@ -1,5 +1,10 @@
 # AI Agents for Founders Challenge: Project Plan
 
+> **Internal planning document (Nov 2026).** Not part of the submission package;
+> some ideas changed during the build. The implemented behaviour is described in
+> [`documentation/ARCHITECTURE.md`](documentation/ARCHITECTURE.md). See
+> [`README.md`](README.md) for the documentation index.
+
 Nov 7, 2026 · @Raul
 
 ## 1. What the requirements tell you

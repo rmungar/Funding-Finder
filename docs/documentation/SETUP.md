@@ -5,7 +5,8 @@
 > `79 passed`, and the CLI pause/resume flow completes in mock mode.
 >
 > The technical docs are in English. The Spanish documentation tracker is
-> [`docs/documentation/README.md`](README.md).
+> [`docs/documentation/README.md`](README.md). The full documentation index is
+> [`docs/README.md`](../README.md).
 
 ## 1. Prerequisites
 
@@ -55,9 +56,9 @@ Known packaging notes:
 
 ## 4. Configure environment variables
 
-Create a local `.env` file in the repository root. `.env` is already ignored by git
-(`.gitignore` line 223); never commit it and never paste its contents into docs, issues
-or the demo video.
+Create a local `.env` file in the repository root. `.env` is already listed in
+`.gitignore`; never commit it and never paste its contents into docs, issues or the
+demo video.
 
 Minimal example (replace the placeholder with your own key):
 

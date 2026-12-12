@@ -1,5 +1,11 @@
 # Reto AI Agents for Founders: plan del proyecto
 
+> **Documento interno de planificación (nov 2026).** No forma parte del paquete de
+> entrega y algunas ideas cambiaron durante el desarrollo. El comportamiento
+> implementado está en
+> [`documentation/ARCHITECTURE.md`](documentation/ARCHITECTURE.md). Índice de la
+> documentación: [`README.md`](README.md).
+
 Nov 7, 2026 · @Raul
 
 ## 1. Qué nos dicen los requisitos

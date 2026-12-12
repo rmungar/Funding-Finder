@@ -1,5 +1,10 @@
 # Filtros (desplegables) para oportunidades de financiación
 
+> **Snapshot fechado del índice (2026-12-11).** No editar a mano: si reconstruyes
+> el índice, vuelve a generarlo. Las cifras son de ese build y no deben mezclarse
+> con las del build local anterior; ver
+> [`docs/README.md` § Index snapshots](docs/README.md#index-snapshots-dated-numbers).
+
 Catálogo de valores para los desplegables del buscador, extraído del índice vectorial real.
 
 | Dato | Valor |

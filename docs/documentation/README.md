@@ -2,14 +2,18 @@
 
 **Reto:** AI Agents for Founders Challenge — HETIC 2026
 **Fecha límite de envío:** 18 de diciembre de 2026, 17:00 CET
-**Última actualización:** 11 de diciembre de 2026
-**Rama de trabajo:** `docs/hackathon-documentation`
+**Última actualización:** 12 de diciembre de 2026
+**Rama de trabajo:** `main`
 **Estado general:** documentación técnica base creada y verificada; entregables de producto, medición y video todavía pendientes.
 
-> Este es el único documento en español del paquete técnico. Los documentos de
-> arquitectura, instalación y divulgación de IA están en inglés para que los jueces
-> puedan evaluarlos directamente. Este archivo sirve para coordinar al equipo y ver
-> qué falta antes del envío.
+> Este es el único documento en español del paquete de entrega
+> (`docs/documentation/`). Los documentos de arquitectura, instalación y divulgación
+> de IA están en inglés para que los jueces puedan evaluarlos directamente. Las guías
+> y el material interno en español viven fuera de este paquete.
+>
+> Índice completo: [`docs/README.md`](../README.md). Contiene la fuente canónica de
+> cada tema, las cifras del índice fechadas y la separación entre paquete de entrega
+> y material interno.
 
 ---
 
@@ -48,6 +52,9 @@
 - Tests: `python -m pytest -q` → **79 passed**.
 - Smoke test: `python scripts/smoke_test.py` → **Walking skeleton OK**.
 - Documentación técnica nueva: arquitectura, instalación y divulgación de IA.
+- Limpieza de documentación (12 dic): índice en [`docs/README.md`](../README.md),
+  cifras del índice fechadas y referencia al modelo de pago eliminada de la
+  documentación pública.
 
 ### Lo que falta para poder enviar
 
@@ -55,7 +62,7 @@
 - Medir llamadas, tokens y tiempo ahorrado con una ejecución real.
 - Grabar el video de 3 minutos mostrando el checkpoint humano.
 - Completar la página de Devpost y la sección de criterio humano.
-- Revisar secretos y limpiar referencias a modelos de pago.
+- Revisar secretos; las referencias públicas a modelos de pago ya se limpiaron (12 dic).
 - Corregir el bug de importación de `agent/llm.py` antes de medir.
 
 ---
@@ -77,7 +84,7 @@
 | Informe de tiempo ahorrado | `TODO` | — | Integrante 1 + Integrante 2 | Medir el “antes” manual y el “después” con el agente; mostrar método y muestra. |
 | Sección de criterio humano | `IN PROGRESS` | [`docs/documentation/AI_DISCLOSURE.md` §4](AI_DISCLOSURE.md#4-human-judgment-section) | Integrante 1 | Convertir el borrador en texto de producto, con ejemplos reales de decisiones. |
 | Sección de IA responsable | `IN PROGRESS` | [`docs/documentation/AI_DISCLOSURE.md` §5](AI_DISCLOSURE.md#5-responsible-ai-section) | Integrante 2 | Datos, privacidad, sesgos y fallos con evidencia; falta la revisión de sesgo. |
-| Registro de uso de IA | `IN PROGRESS` | [`docs/ai_log.md`](../ai_log.md), [`docs/AI Manifest.md`](../AI%20Manifest.md) | Integrante 1 | Completar filas, fechas y herramientas; confirmar que no falta ninguna. |
+| Registro de uso de IA | `NEEDS REVIEW` | [`docs/ai_log.md`](../ai_log.md), [`docs/AI Manifest.md`](../AI%20Manifest.md) | Integrante 1 | Filas y fechas ordenadas y manifiesto completado (12 dic); falta la revisión final de que no falte ninguna herramienta. |
 | Limpieza de secretos | `TODO` | repo + video | Integrante 2 | Escanear repo, historial reciente, capturas y video. |
 | Verificación de plan gratuito | `TODO` | — | Integrante 2 | Confirmar que todas las claves usadas en runtime son gratuitas o tienen límite de gasto cero. |
 | Corrección del bug de `agent/llm.py` | `TODO` | `agent/llm.py` | Integrante 2 | Quitar la llamada al importar y el `sys.exit` de importación antes de medir tokens. |
@@ -158,7 +165,7 @@ Entregables principales:
 | Valor de negocio y tiempo ahorrado | 25% | El agente automatiza búsqueda, extracción y checklist; el flujo es real y reproducible. | **Alto:** todavía no hay medición del “antes/después”. Sin números honestos, este criterio queda débil. |
 | Criterio humano | 20% | Checkpoint real con 5 acciones, decisiones persistidas y reglas que impiden afirmar elegibilidad. | **Medio:** el CLI auto-confirma por defecto; hay que demostrar en el video una revisión humana real. |
 | Diseño y fiabilidad del agente | 20% | Pipeline explícito, estados guardados, fallbacks, tests (79) y smoke test. | **Medio-alto:** el bug de importación de `agent/llm.py` puede romper imports y añade una llamada no contabilizada. |
-| Frugalidad y acceso | 15% | Uso de modelos gratuitos documentado, cachés, matching por lotes y embeddings locales opcionales. | **Alto:** falta verificar planes/cuotas y eliminar la referencia a un modelo de pago. |
+| Frugalidad y acceso | 15% | Uso de modelos gratuitos documentado, cachés, matching por lotes y embeddings locales opcionales. | **Alto:** falta verificar planes/cuotas; la referencia pública al modelo de pago ya se eliminó (12 dic), pero falta confirmar que nunca se usó en una demo. |
 | Experiencia de usuario | 10% | CLI claro; el Space de Gradio existe pero no es reproducible desde este repo. | **Medio:** falta probar el Space como juez y documentar el flujo visual. |
 | Documentación e IA responsable | 10% | Arquitectura, setup y divulgación creados; tracker en español. | **Medio:** faltan mediciones, privacidad, sesgos y limpieza de referencias de pago. |
 
@@ -193,7 +200,8 @@ Entregables principales:
 - [ ] Tiempo “después” medido con una ejecución real.
 - [ ] Llamadas y tokens por ejecución medidos y adjuntos.
 - [ ] Plan gratuito verificado para todas las claves de runtime.
-- [ ] Referencia a `openrouter/openai/gpt-4o-mini` eliminada o justificada.
+- [x] Referencia a `openrouter/openai/gpt-4o-mini` eliminada de la documentación pública (12 dic).
+- [ ] Confirmado con el equipo que el modelo de pago nunca se usó en una demo o ejecución evaluada.
 - [ ] Bug de importación de `agent/llm.py` corregido o divulgado.
 - [ ] Revisión de sesgos documentada.
 - [ ] Privacidad y retención de datos documentadas.
