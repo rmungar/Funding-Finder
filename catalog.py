@@ -171,3 +171,13 @@ TYPES = {
         "values": ("allegement fiscal", "exoneration de charges sociales"),
     },
 }
+
+# No stage metadata in the index: these keys are read by the matching rule
+# (agent/matching.py `_STAGE_TERMS`), so keep the exact spellings.
+STAGES = {
+    "idea": {"en": "Idea", "fr": "Idée"},
+    "pre-seed": {"en": "Pre-seed", "fr": "Pré-amorçage"},
+    "seed": {"en": "Seed", "fr": "Amorçage"},
+    "serie a": {"en": "Series A", "fr": "Série A"},
+    "growth": {"en": "Growth", "fr": "Croissance"},
+}

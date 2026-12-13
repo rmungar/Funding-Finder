@@ -7,12 +7,28 @@
 
 ## Start here
 
-- **Documentation index:** [`docs/README.md`](docs/README.md) — reading order, canonical sources, dated index snapshots and internal material.
-- **Submission tracker (Spanish):** [`docs/documentation/README.md`](docs/documentation/README.md) — status, owners and what is still missing.
-- **Architecture:** [`docs/documentation/ARCHITECTURE.md`](docs/documentation/ARCHITECTURE.md) — verified pipeline, human checkpoint, RAG and known risks.
-- **Setup and local usage:** [`docs/documentation/SETUP.md`](docs/documentation/SETUP.md) — headless CLI, tests and optional RAG.
-- **AI disclosure and responsible AI:** [`docs/documentation/AI_DISCLOSURE.md`](docs/documentation/AI_DISCLOSURE.md) — models, providers, gaps and pending measurements.
-- **RAG layer:** [`docs/rag.md`](docs/rag.md) — index build, retrieval and cost control.
+Each row is the canonical source for its topic; when two documents disagree, the row wins.
+
+| Topic | Document |
+|---|---|
+| Submission tracker, risks and checklist (ES) | [`docs/documentation/README.md`](docs/documentation/README.md) |
+| Implemented architecture and known risks | [`docs/documentation/ARCHITECTURE.md`](docs/documentation/ARCHITECTURE.md) |
+| Setup and local usage | [`docs/documentation/SETUP.md`](docs/documentation/SETUP.md) |
+| Runtime models, AI disclosure and responsible AI | [`docs/documentation/AI_DISCLOSURE.md`](docs/documentation/AI_DISCLOSURE.md) |
+| Measured calls, tokens and wall-clock time | [`docs/documentation/measurements/`](docs/documentation/measurements/) |
+| RAG internals | [`docs/rag.md`](docs/rag.md) |
+| AI tools used to build the project | [`docs/ai_log.md`](docs/ai_log.md) |
+| Challenge brief | [`docs/Summary.md`](docs/Summary.md) |
+
+### Index snapshots
+
+The index has been built more than once (an earlier local Qwen build and the published
+remote-embedding index), so opportunity and chunk counts differ between documents. Do not
+mix them; the dated table is in
+[`docs/rag.md` § Index snapshots](docs/rag.md#index-snapshots).
+`python -m src.rag.cli stats` is the authority for the index on your machine, and
+[`filtros-desplegables-oportunidades.md`](filtros-desplegables-oportunidades.md) is a dated
+snapshot of the published index.
 
 > **Status note.** Sections 1–14 describe the product vision and may include intended
 > behaviour. For what the code actually implements, use the technical docs above. In
@@ -192,21 +208,30 @@ pip install -r requirements.txt
 
 This iteration ships the headless pipeline: the run pauses at the human
 checkpoint, human decisions are submitted programmatically, and the final
-report is exported as Markdown and JSON. The Streamlit UI is not part of this
-iteration; the deployed interface is the Gradio Space (`app.py`), which needs
-files and secrets not included here. `python scripts/smoke_test.py` exercises
-the same pipeline end to end.
+report is exported as Markdown and JSON. The deployed interface is the Gradio
+Space (`app.py`), which runs this same agent pipeline; it needs
+`OPENROUTER_API_KEY` and downloads the published index on first use.
+`python scripts/smoke_test.py` exercises the same pipeline end to end.
 
 ### Headless check
 
-The smoke test proves the pause/resume flow without Streamlit:
+The smoke test proves the pause/resume flow without the UI:
 
 ```bash
 python scripts/smoke_test.py
 ```
 
-It runs the pipeline, verifies the pause at `checkpoint_1`, reloads the saved
-JSON, injects human decisions, and checks that the final report is exported.
+### Gradio UI
+
+```bash
+python app.py
+```
+
+The same pipeline behind a form: free-text profile, dropdowns for country, sector,
+who is applying and funding type (mapped to the exact filters the index understands),
+per-criterion verdicts, human checkpoint and the Markdown report. It uses the local
+`data/rag_index` when present and otherwise downloads the published index; the only
+secret is `OPENROUTER_API_KEY`.
 
 ### RAG search (optional)
 
@@ -299,21 +324,22 @@ data/                  # ignored by git
   cache/rag/           # extraction/matching/answer cache
   ingestion_runs/      # ingestion manifests (latest.json + timestamped copies)
 docs/
-  README.md            # documentation index: reading order and canonical sources
   documentation/       # submission package: tracker, architecture, setup, disclosure
   rag.md               # canonical RAG guide
   ai_log.md            # AI tools and models used while building
-  AI Manifest.md       # summary tables of building and runtime models
-  internal material    # challenge brief, project plans, ideas, build guide
+  Summary.md           # challenge brief
 scripts/
   smoke_test.py        # headless end-to-end check
   rag_smoke_test.py    # RAG ingest + search + answer check
   rag_quality_test.py  # index, retrieval, filters, agent and CLI checks
   rag_eval.py          # reproducible retrieval/extraction/matching evaluation
-ui/                    # Gradio styles and result rendering (Space only)
-app.py                 # Hugging Face Space entry point (needs files outside this repo)
-catalog.py, i18n.py, profile.py, rag.py, pipeline.py
-                       # Space-only modules; not used by the headless agent
+ui/                    # Gradio rendering and review helpers for the agent
+app.py                 # Gradio UI: drives agent/pipeline.py (local and Space)
+catalog.py, i18n.py, profile.py, chat_rag.py, pipeline.py
+                       # Chat and Pipeline tabs of the Space UI
+ui/results.py, ui/review.py
+                       # old Search-tab rendering; no longer imported
+requirements-space.txt # trimmed dependency set for the Space
 tests/
   test_extraction.py   # deterministic + mocked LLM JSON, repair, fallback
   test_matching.py     # met / unclear / not_met and safety guards

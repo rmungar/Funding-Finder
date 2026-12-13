@@ -14,7 +14,15 @@ LANG = {
         "beneficiary": "Who is applying",
         "type": "Funding type",
         "open": "Only open calls",
-        "button": "Find funding",
+        "button": "Analyse",
+        "profile_description": "Startup profile",
+        "profile_description_placeholder": "A rural hotel company that wants to "
+                                           "digitalise bookings and improve energy efficiency.",
+        "profile_stage": "Stage",
+        "profile_budget": "Budget",
+        "profile_limit": "Opportunities to analyse",
+        "analysing": "Searching the index and reading the eligibility requirements…",
+        "review_pending": "Review every opportunity first: ",
         "output": "Suggested opportunities",
         "searching": "Searching…",
         "results_found": "{n} opportunities found",
@@ -26,8 +34,8 @@ LANG = {
         "view_call": "View call",
         "untitled": "Untitled call",
         "any": "Any",
-        "note": "EU programmes carry no open/closed flag, so *Only open calls* is "
-                "skipped when you pick EU.",
+        "note": "The agent reads each call and marks every requirement as met, unclear or "
+                "not met with the evidence it used. Confirm the verdicts in the official call.",
         "no_results": "No opportunity in the index matches this combination. "
                       "Try removing a filter.",
         "review_title": "## Human review",
@@ -114,7 +122,15 @@ LANG = {
         "beneficiary": "Porteur du projet",
         "type": "Type de financement",
         "open": "Appels ouverts uniquement",
-        "button": "Trouver des financements",
+        "button": "Analyser",
+        "profile_description": "Profil de la startup",
+        "profile_description_placeholder": "Une entreprise hôtelière rurale qui veut "
+                                           "digitaliser ses réservations et réduire sa consommation.",
+        "profile_stage": "Phase",
+        "profile_budget": "Budget",
+        "profile_limit": "Opportunités à analyser",
+        "analysing": "Recherche dans l'index et lecture des critères d'éligibilité…",
+        "review_pending": "Examinez d'abord chaque opportunité : ",
         "output": "Opportunités suggérées",
         "searching": "Recherche…",
         "results_found": "{n} opportunités trouvées",
@@ -126,8 +142,8 @@ LANG = {
         "view_call": "Voir l'appel",
         "untitled": "Appel sans titre",
         "any": "Tous",
-        "note": "Les programmes de l'UE n'ont pas d'indicateur ouvert/fermé : "
-                "*Appels ouverts uniquement* est ignoré si vous choisissez UE.",
+        "note": "L'agent lit chaque appel et marque chaque critère comme rempli, incertain "
+                "ou non rempli avec la preuve utilisée. Vérifiez-les dans l'appel officiel.",
         "no_results": "Aucune opportunité de l'index ne correspond à cette combinaison. "
                       "Essayez de retirer un filtre.",
         "review_title": "## Revue humaine",

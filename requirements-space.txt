@@ -1,0 +1,12 @@
+# Space runtime only: the CLI/ingestion extras (torch, dlt, dbt, duckdb) are
+# not imported by app.py. Rename to requirements.txt in the Space repository.
+# Do not pin gradio here: the Space installs the sdk_version from its README.
+chromadb>=1.5,<2
+openai>=1.0
+requests
+rank-bm25>=0.2.2
+pyarrow>=16
+huggingface_hub>=0.34
+litellm>=1.40
+pydantic>=2.7,<3
+python-dotenv>=1.0,<2

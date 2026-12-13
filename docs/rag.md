@@ -6,9 +6,6 @@ Retrieval-Augmented Generation over the funding corpus published in
 The implementation follows the approach prototyped in the team's original RAG
 tutorial notebook (not shipped in this repository):
 
-> Spanish companion: [`rag-funcionamiento-local-vs-remoto.md`](rag-funcionamiento-local-vs-remoto.md).
-> That file is a derived summary; this document is canonical.
-
 | Notebook step | Here |
 |---|---|
 | `Qwen/Qwen3-Embedding-0.6B` with `encode_query` / `encode_document` | `src/rag/embeddings.py`: free OpenRouter embeddings by default, the same Qwen model locally |
@@ -487,51 +484,12 @@ above and cannot judge documents, legal form or project quality. The LLM path
 is covered by mocked tests, not by a live provider in CI. Always confirm the
 deadline, amount and requirements in the official call before applying.
 
-## Agent pipeline
+## Agent pipeline and CLI
 
-Set `RAG_AGENT_ENABLED=1` and the pipeline starts with a `retrieve` step:
-
-```
-retrieve -> extract -> matching -> checkpoint_1 -> draft -> export
-```
-
-* `retrieve` turns the best hits into the existing `Opportunity` model
-  (`agent/rag_bridge.py`), groups chunks per opportunity, extracts structured
-  requirements and (unless `RAG_AGENT_GENERATE_ANSWER=0`) stores a grounded
-  answer in `state.rag_answer`. Extraction uses `RAG_EXTRACTION_MODEL` and the
-  content cache, so a repeated run is free.
-* If retrieval fails, the run logs the reason in `state.rag_error` and falls
-  back to the synthetic walking-skeleton data. With `--strict-rag` it stops
-  with `status="error"` instead, so a broken index never looks like a demo.
-* An empty or unreadable index sets `rag_status="error"` and the reason in
-  `rag_error`; `stats()`/`doctor` explain how to rebuild it.
-* `matching` compares each extracted criterion with the founder profile:
-  `met` only with explicit evidence and profile support, `not_met` only on an
-  explicit contradiction (for example a France-only call with a Valencia
-  profile), and `unclear` everywhere else. Every verdict keeps its evidence
-  and source URL. It uses `RAG_MATCHING_MODEL`, the content cache and, by
-  default, one batched request for the whole shortlist.
-* The exported Markdown report gets a "Respuesta RAG" section, a "Real data"
-  notice and a **Data quality** block with RAG, extraction, matching and index
-  status plus any freshness warning.
-
-The extraction and matching steps are deliberately conservative. A call whose
-text has no eligibility clause produces zero criteria; the matcher never
-invents a verdict, and a `met` without evidence is downgraded to `unclear`.
-
-## Headless CLI
-
-```powershell
-python -m agent.cli run --profile profile.json          # auto-confirms checkpoint 1
-python -m agent.cli run --profile profile.json --pause  # stop for review
-python -m agent.cli run --profile profile.json --strict-rag
-python -m agent.cli resume <run_id>
-python -m agent.cli doctor
-```
-
-The CLI prints the run id, data mode, RAG/extraction/matching/index status,
-opportunity count, criterion counts, LLM usage and the Markdown report path.
-Profiles are read from a JSON file (or stdin).
+The agent integration (`RAG_AGENT_ENABLED=1`, `--strict-rag`, the checkpoint and the
+report fields) and the headless CLI are documented in
+[`documentation/ARCHITECTURE.md`](documentation/ARCHITECTURE.md#3-runtime-pipeline) and
+[`documentation/SETUP.md`](documentation/SETUP.md#5-run-the-headless-pipeline-recommended-first-check).
 
 ## Verify end to end
 

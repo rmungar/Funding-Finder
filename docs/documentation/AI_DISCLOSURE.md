@@ -8,10 +8,10 @@ AI-assisted build record, the human-judgment design, and the responsible-AI limi
 Everything here is verifiable from the repository or from the evidence file
 [`measurements/2026-12-12-usage.json`](measurements/2026-12-12-usage.json).
 
-Related documents: [`docs/README.md`](../README.md) (documentation index, English),
+Related documents: [`README.md`](../../README.md) (documentation index, English),
 [`README.md`](README.md) (submission tracker, Spanish),
 [`ARCHITECTURE.md`](ARCHITECTURE.md), [`SETUP.md`](SETUP.md), [`../rag.md`](../rag.md),
-[`../ai_log.md`](../ai_log.md), [`../AI Manifest.md`](../AI%20Manifest.md).
+[`../ai_log.md`](../ai_log.md).
 
 ## 1. Runtime models and providers
 
@@ -29,7 +29,6 @@ overrides (`RAG_EXTRACTION_MODEL`, `RAG_MATCHING_MODEL`, `RAG_ANSWER_MODEL`) inh
 | Chat model, fallback | OpenRouter | `openrouter/nvidia/nemotron-3.5-super-vl:free` | Backup when the primary is rate-limited or returns invalid JSON | Free variant (`:free`) | `RAG_LLM_FALLBACK_MODEL` in `measurements/measure_run.py` |
 | Embedding model, remote | OpenRouter | `nvidia/nemotron-3.5-embed-1b:free` | Query and document embeddings when `RAG_EMBEDDING_BACKEND=openrouter` | Free variant (`:free`) | `src/rag/config.py` (`DEFAULT_REMOTE_EMBEDDING_MODEL`) |
 | Embedding model, local | Local, `sentence-transformers` | `Qwen/Qwen3-Embedding-0.6B` | Embeddings when `RAG_EMBEDDING_BACKEND=local` (the measured run) | Open-weight model | `src/rag/config.py` (`DEFAULT_EMBEDDING_MODEL`) |
-| Space chat model | OpenRouter | `openrouter/meta/muse-ember-1.1:free` (`MODEL` in `app.py`) | Document summary and chat answers in the Hugging Face Space | Free variant (`:free`) | `app.py` |
 
 The deterministic fallback needs **no model at all**. When `RAG_LLM_MODEL` is empty,
 extraction uses rule-based eligibility cues and matching uses category rules, so the
@@ -59,7 +58,9 @@ team must confirm the plan on the provider dashboard before submission.
 | `checkpoint_1` | None. | Human decisions are required. |
 | `draft` | None; deterministic assembly. | — |
 | `export` | None; writes JSON and Markdown. | — |
-| Space PDF/TXT summary (`app.py`) | Chat model summarizes an uploaded document. | Not part of the CLI. |
+
+Since 2026-12-13 the Gradio Space (`app.py`) runs this same pipeline; the earlier
+search-and-chat interface it replaced was retired.
 
 ## 2. Measured calls and tokens per run
 
@@ -85,37 +86,26 @@ is counted too.
 Caveats that belong with these numbers:
 
 - The provider reports 26 requests but usage for the final-answer request was empty, so
-  the 106,461 tokens cover the 25 requests routed through `agent.llm`. The answer
-  request returned an empty completion within the token cap and the system fell back to
-  the deterministic extractive answer (7,269 characters). That request may still have
-  consumed tokens that the wrapper could not read.
-- `RAG_LLM_MAX_TOKENS=3000` is higher than the code default of 700. The free models
-  answered correctly with the larger cap; with 700 they returned empty completions. The
-  harness sets the cap explicitly, and the recommended `.env` in [`SETUP.md`](SETUP.md)
-  now includes it.
-- Calls scale with the number of retrieved opportunities. The run retrieved 17
-  opportunities, extracted their criteria, then kept the 10 requested by
-  `RAG_AGENT_RESULT_LIMIT`. A smaller limit lowers the cost.
-- A previous attempt the same day (`1f20c68a`, kept for traceability in
-  [`measurements/README.md`](measurements/README.md)) used the 700-token cap: 62 provider
-  attempts, 80,174 tokens and 382 s, but extraction fell back because the models
-  returned empty answers. It is evidence of the fallback working, not of a good run.
+  the 106,461 tokens cover the 25 requests routed through `agent.llm`. That request
+  returned an empty completion and the system fell back to the deterministic extractive
+  answer (7,269 characters); it may still have consumed tokens the wrapper could not read.
+- `RAG_LLM_MAX_TOKENS=3000` is higher than the code default of 700 (with 700 the free
+  models returned empty completions), and calls scale with the number of retrieved
+  opportunities, so a smaller `RAG_AGENT_RESULT_LIMIT` lowers the cost.
+
+The earlier 700-token attempt, the full configuration and the reproduction command are
+in [`measurements/README.md`](measurements/README.md).
 
 ## 3. AI-assisted build declaration
 
-The full per-session log is [`../ai_log.md`](../ai_log.md); the summary is
-[`../AI Manifest.md`](../AI%20Manifest.md). Declared entries:
+Every AI tool used to write code, prompts, tests, copy or documentation is declared
+below. The per-session log, with the verification notes for each session, is
+[`../ai_log.md`](../ai_log.md).
 
-| Date | Person | Tool / model | Tier | Task |
-|---|---|---|---|---|
-| 2026-11-07 | Team | Claude Sonnet 5.5 | Free tier | Project analysis, suggestions and architecture overview |
-| 2026-11-18 | Team | OpenCode (DeepSeek V4.1 Flash Free) | Free tier | Walking skeleton: repo setup, state, pipeline, mock steps, UI, smoke test, README |
-| 2026-11-27 | Team | OpenCode (DeepSeek V4.1 Flash Free) | Free tier | RAG layer: ingestion, embeddings, Chroma + BM25, grounded answers, tests, docs |
-| 2026-11-30 | Team | OpenCode (DeepSeek V4.1 Flash Free) | Free tier | RAG production readiness: extraction, matching, evaluation harness, CLI, docs |
-| 2026-11-30 | Team | OpenCode (DeepSeek V4.1 Flash Free) | Free tier | RAG without a local GPU: remote embeddings, regex chunking, backend switch, docs |
-| 2026-12-11 | Team | OpenCode (DeepSeek V4.1 Flash Free) | Free tier | Hackathon documentation: architecture, setup, AI disclosure, Spanish tracker |
-| 2026-12-12 | Team | OpenCode (DeepSeek V4.1 Flash Free) | Free tier | Documentation cleanup, index reconciliation, paid-model reference removed |
-| 2026-12-12 | Team | OpenCode (DeepSeek V4.1 Flash Free) | Free tier | `agent/llm.py` import-time fix, diagram export, stale free-model ids, measured run |
+| Tool / model | Sessions | Tier | Role in the build |
+|---|---|---|---|
+| Claude Sonnet 5.5 | 1 (2026-11-07) | Free tier | Project analysis, suggestions and architecture overview |
+| OpenCode (DeepSeek V4.1 Flash Free) | 7 (2026-11-18 → 2026-12-12) | Free tier | Walking skeleton, RAG layer, extraction/matching, CLI and tests, documentation, reliability fix and measured run |
 
 **Declaration.** AI assistants wrote substantial parts of the code, tests, prompts and
 documentation. All generated code was reviewed and executed locally; the verification
@@ -164,7 +154,6 @@ whether to apply is never automated.
 | Funding opportunities | BDNS (Spain), EU Funding & Tenders API, French aids dataset | Public open data; each source’s terms apply. |
 | Published corpus | HF dataset `Funding-finder/Funding_Finder_Dataset` | Parquet that the RAG index is built from. |
 | Founder profile | Supplied by the user | Free text plus structured fields. |
-| Uploaded documents (Space only) | Supplied by the user | Summarized by the chat model in `app.py`. |
 
 ### 5.2 Privacy
 
@@ -185,7 +174,8 @@ whether to apply is never automated.
   fallback is conservative but not semantically deep.
 - The measured run produced 32 `unclear` verdicts out of 41, which reflects how often
   the source text does not settle a criterion.
-- The Gradio Space depends on files and secrets outside this repository.
+- The Gradio Space needs `OPENROUTER_API_KEY` and downloads the 644 MB index from
+  Hugging Face on first use; it needs no GPU.
 
 ### 5.4 Bias
 
@@ -232,5 +222,5 @@ The challenge requires runtime models that any participant can use for free.
 Items that still need a human decision or an external action are tracked, with owners
 and status, in [`README.md`](README.md) §5 and the final checklist in §7. They are not
 duplicated here so this document stays a statement of what is true today. The main open
-items are: confirming the provider plan outside the repo, the public Space URL and its
-own model secret, the bias check, and the provider’s retention policy.
+items are: confirming the provider plan outside the repo, the public Space URL, the bias
+check, and the provider’s retention policy.

@@ -1,70 +1,194 @@
-"""HF Space entry point: UI + index loading.
+"""HF Space entry point: the Funding Finder agent behind the tabbed UI.
 
-Files copied into the Space repo:
-- app.py      this file: Gradio UI, index download, GPU slot, main()
-- catalog.py  dropdown values (exact strings stored in the index)
-- i18n.py     EN/FR UI strings, label -> value adapter
-- pipeline.py trigger the GitHub Actions that rebuild the corpus and the index
-- profile.py  PDF/TXT upload -> short English search query
-- rag.py      metadata filters, retrieval, prompt
-- ui/         Gradio styles and result rendering
+The Search tab runs ``agent/pipeline.py`` (retrieve -> extract -> matching ->
+checkpoint -> draft -> export) against the published index. The Chat and
+Pipeline tabs are the previous Space features and are unchanged.
 
-``common.py`` (embedding function + COLLECTION_NAME) is unchanged.
+Files copied into the Space repo: ``app.py``, ``agent/``, ``src/rag/``,
+``ui/__init__.py``, ``ui/agent_view.py``, ``ui/styles.py``, the modules the other
+tabs use (``catalog.py``, ``i18n.py``, ``pipeline.py``, ``profile.py``,
+``chat_rag.py``, ``common.py``) and ``requirements-space.txt`` renamed to
+``requirements.txt``.
 
-The Space runs on ZeroGPU but nothing here needs the GPU: embeddings and the
-LLM are remote APIs, and Chroma searches on CPU.  Two reasons to keep the index
-query out of ``@spaces.GPU``:
-
-- ZeroGPU runs the decorated function in a worker process.  Forking a process
-  that already holds an open Chroma/SQLite client crashes the task
-  (``ZeroGPUTaskAborted``).
-- The GPU is held for the whole function, so a slow query would queue every
-  other visitor and eat the daily quota.
-
-``_gpu_slot`` keeps the decorator the platform asks for without using a GPU.
-If ``common.py`` ever loads a local embedding model, then the query really does
-need the GPU: open the collection *inside* ``_gpu_slot`` from a path string
-(never a live client) and raise ``duration`` accordingly.
+Secrets: ``OPENROUTER_API_KEY`` (agent and chat). Optional: ``GH_TOKEN`` and
+``PIPELINE_PASSWORD`` for the Pipeline tab, ``INDEX_REPO``, ``RAG_LLM_MODEL``.
 """
 
+from __future__ import annotations
+
 import os
-from datetime import datetime, timezone
+import tempfile
+import threading
+from pathlib import Path
 
-import chromadb
-import gradio as gr
-from huggingface_hub import snapshot_download
-from openai import OpenAI
+from dotenv import load_dotenv
 
-try:
-    import spaces
-except ImportError:  # local run without the ZeroGPU runtime
-    class _NoGPU:
-        @staticmethod
-        def GPU(*args, **kwargs):
-            return lambda fn: fn
+load_dotenv(Path(__file__).with_name(".env"))  # local runs; a Space has no .env
 
-    spaces = _NoGPU()
+# Defaults the agent reads at call time. An explicit value in the Space wins.
+for _name, _value in {
+    "RAG_AGENT_ENABLED": "1",
+    "RAG_EMBEDDING_BACKEND": "openrouter",
+    "RAG_EMBEDDING_MODEL": "nvidia/nemotron-3.5-embed-1b:free",
+    "RAG_LLM_MODEL": "openrouter/meta/muse-ember-1.1:free",
+    "RAG_LLM_FALLBACK_MODEL": "openrouter/nvidia/nemotron-3.5-super-vl:free",
+    "RAG_LLM_MAX_TOKENS": "3000",
+    "FUNDING_FINDER_RUNS_DIR": str(
+        Path(tempfile.gettempdir()) / "funding-finder-runs"
+    ),
+    "RAG_CONTENT_CACHE_DIR": str(
+        Path(tempfile.gettempdir()) / "funding-finder-cache"
+    ),
+}.items():
+    if not os.environ.get(_name):
+        os.environ[_name] = _value
 
-import pipeline
-from catalog import BENEFICIARIES, COUNTRIES, SECTORS, TYPES
-from i18n import LANG, choices
-from profile import read_document, summarize
-from rag import ask, make_chat_prompt, retrieve
-from ui.results import _loading, _notice, render_results
-from ui.review import (
-    choices as review_choices,
-    confirm as confirm_review,
-    new_review_state,
-    record_decision,
-    status as review_status,
-)
-from ui.styles import CSS
+import chromadb  # noqa: E402
+import gradio as gr  # noqa: E402
+from chromadb.config import Settings  # noqa: E402
+from huggingface_hub import snapshot_download  # noqa: E402
+from openai import OpenAI  # noqa: E402
+
+import pipeline  # noqa: E402
+from agent import pipeline as agent  # noqa: E402
+from catalog import BENEFICIARIES, COUNTRIES, SECTORS, STAGES, TYPES  # noqa: E402
+from i18n import LANG, choices as dropdown  # noqa: E402
+from profile import read_document, summarize  # noqa: E402
+from chat_rag import ask, make_chat_prompt, retrieve  # noqa: E402
+from ui import agent_view as view  # noqa: E402
+from ui.styles import CSS  # noqa: E402
 
 INDEX_REPO = os.environ.get("INDEX_REPO", "carlosfr05/funding_finder_index")
-MODEL = os.environ.get("MODEL", "openrouter/free")
+MODEL = os.environ.get("MODEL", "openrouter/meta/muse-ember-1.1:free")
 
 COLLECTION = None  # set in main()
 CLIENT = None
+
+_INDEX: dict[str, str] = {}
+_LOCK = threading.Lock()
+
+
+def index_path() -> str:
+    """Point ``RAG_INDEX_DIR`` at a local index or the published one."""
+    with _LOCK:
+        if "path" not in _INDEX:
+            local = os.environ.get("RAG_INDEX_DIR", "")
+            if local and (Path(local) / "chroma.sqlite3").is_file():
+                _INDEX["path"] = local
+            else:
+                path = snapshot_download(INDEX_REPO, repo_type="dataset")
+                os.environ["RAG_INDEX_DIR"] = path
+                _INDEX["path"] = path
+        return _INDEX["path"]
+
+
+def _prefetch() -> None:  # 644 MB: do not block the Space first paint
+    try:
+        index_path()
+    except RuntimeError:  # interpreter shut down before the download finished
+        pass
+    except Exception as exc:  # noqa: BLE001 - the first click reports it
+        print(f"Index prefetch failed: {exc}", flush=True)
+
+
+threading.Thread(target=_prefetch, name="index-prefetch", daemon=True).start()
+
+
+def load_index(name, embedding_function):
+    """Open the same index the agent uses, with the Chat tab's embeddings."""
+    collection = chromadb.PersistentClient(
+        path=index_path(), settings=Settings(anonymized_telemetry=False)
+    ).get_collection(name, embedding_function=embedding_function)
+    print(f"Index loaded: {collection.count()} chunks")
+    return collection
+
+
+# Search tab: the agent ------------------------------------------------------
+
+
+def analyse(lang, description, country, sector, beneficiary, funding_type,
+            stage, budget, limit):
+    """Run the agent until the human checkpoint and paint the results."""
+    t = LANG[lang]
+    busy = gr.update(value=t["analysing"], interactive=False)
+    idle = gr.update(value=t["button"], interactive=True)
+    hidden = gr.update(visible=False)
+    yield view.loading(t["analysing"]), busy, None, {}, hidden, hidden, "", ""
+
+    profile = view.parse_profile(
+        description, country, sector, beneficiary, funding_type, stage, budget
+    )
+    if not profile.get("description"):
+        yield (
+            view.notice(t["profile_description"]),
+            idle,
+            None,
+            {},
+            hidden,
+            hidden,
+            "",
+            "",
+        )
+        return
+    try:
+        index_path()
+    except Exception as exc:  # noqa: BLE001
+        yield (
+            view.notice(t["index_error"].format(err=f"{type(exc).__name__}: {exc}")),
+            idle,
+            None,
+            {},
+            hidden,
+            hidden,
+            "",
+            "",
+        )
+        return
+
+    os.environ["RAG_AGENT_RESULT_LIMIT"] = str(int(limit))
+    state = agent.new_run(profile, strict_rag=True)
+    try:
+        state = agent.run(state)
+    except Exception as exc:  # noqa: BLE001 - show it instead of a blank screen
+        state = agent.new_run(profile, strict_rag=True)
+        state.status = "error"
+        state.errors.append(f"{type(exc).__name__}: {exc}")
+
+    labels = view.choices(state)
+    yield (
+        view.cards(state),
+        idle,
+        state,
+        {},
+        gr.update(choices=labels, value=labels[0] if labels else None,
+                  visible=bool(labels)),
+        gr.update(visible=bool(labels)),
+        view.progress(state, {}),
+        view.summary(state),
+    )
+
+
+def record_review(lang, decisions, state, opportunity, action, rationale):
+    """Persist one founder decision in the session state."""
+    updated = view.record(decisions, state, opportunity, action, rationale)
+    return updated, view.progress(state, updated)
+
+
+def confirm_human_review(lang, state, decisions):
+    """Block the report until every opportunity has a decision."""
+    t = LANG[lang]
+    if state is None:
+        return "", t["no_results"]
+    pending = view.missing(state, decisions)
+    if pending:
+        return "", t["review_pending"] + ", ".join(pending)
+    state = agent.submit_human_decisions(state, view.decisions(state, decisions))
+    report = state.output.get("markdown") or view.summary(state)
+    return report, view.progress(state, decisions)
+
+
+# Chat tab: unchanged --------------------------------------------------------
+
 
 def _normalise(history):
     """An open browser tab can still send pairs from an older deployment."""
@@ -90,29 +214,6 @@ def _turn(user, assistant):
             {"role": "assistant", "content": assistant}]
 
 
-
-
-
-def load_index(name, embedding_function):
-    path = snapshot_download(
-        INDEX_REPO,
-        repo_type="dataset",
-        token=os.environ["HF_TOKEN"],
-        local_dir="/tmp/chroma",  # writable copy, not the HF cache
-    )
-    collection = chromadb.PersistentClient(path=path).get_collection(
-        name, embedding_function=embedding_function
-    )
-    print(f"Index loaded: {collection.count()} chunks")
-    return collection
-
-
-@spaces.GPU
-def _gpu_slot():
-    """Keeps the ZeroGPU decorator the platform expects; no GPU work happens."""
-    return None
-
-
 def file_query(lang, file):
     """(short English query or "", error message or None)."""
     t = LANG[lang]
@@ -120,59 +221,11 @@ def file_query(lang, file):
         return "", None
     try:
         query = summarize(CLIENT, MODEL, read_document(file))
-    except ValueError as exc:  # size / empty file, key is an i18n key
+    except ValueError as exc:
         return "", t[exc.args[0]]
     except Exception as exc:  # unreadable file, missing pypdf, model down
         return "", t["file_error"].format(err=type(exc).__name__)
     return (query, None) if query else ("", t["empty"])
-
-
-def run(lang, country, sector, beneficiary, funding_type, only_open):
-    """Generator so the first yield paints a loading state before retrieval."""
-    t = LANG[lang]
-    busy = gr.update(value=t["searching"], interactive=False)
-    idle = gr.update(value=t["button"], interactive=True)
-    hidden = gr.update(visible=False)
-    yield _loading(t), busy, {"pairs": [], "decisions": {}}, hidden, hidden, hidden
-    try:
-        pairs = retrieve(COLLECTION, country, sector, beneficiary, funding_type, only_open)
-    except Exception as exc:  # index down, bad filter, empty collection
-        yield (
-            _notice(t["index_error"].format(err=f"{type(exc).__name__}: {exc}")),
-            idle,
-            {"pairs": [], "decisions": {}},
-            hidden,
-            hidden,
-            hidden,
-        )
-        return
-    if not pairs:
-        yield _notice(t["no_results"]), idle, {"pairs": [], "decisions": {}}, hidden, hidden, hidden
-        return
-    state = new_review_state(pairs)
-    labels = review_choices(state)
-    yield (
-        render_results(pairs, lang),
-        idle,
-        state,
-        gr.update(choices=labels, value=labels[0] if labels else None, visible=True),
-        gr.update(visible=True),
-        gr.update(value=review_status(state, lang), visible=True),
-    )
-
-
-def record_review(lang, state, opportunity, action, rationale):
-    """Persist one human decision in the Gradio session state."""
-    updated = record_decision(state, opportunity, action, rationale)
-    return updated, review_status(updated, lang)
-
-
-def confirm_human_review(lang, state):
-    """Block the report until every retrieved opportunity has been reviewed."""
-    report, message = confirm_review(state, lang)
-    if report is None:
-        return "", message
-    return report, message
 
 
 def chat_reply(lang, message, history, file=None):
@@ -219,6 +272,11 @@ def clear_file(lang):
     return (None, *_file_status(LANG[lang], None))
 
 
+# Pipeline tab: unchanged ----------------------------------------------------
+
+from datetime import datetime, timezone  # noqa: E402
+
+
 def _start(lang, password, limit, workflow):
     t = LANG[lang]
     if not pipeline.available():
@@ -234,8 +292,6 @@ def _start(lang, password, limit, workflow):
         run = pipeline.last_run(workflow)
     except Exception as exc:
         return t["pipeline_error"].format(err=f"{type(exc).__name__}: {exc}")
-    # GitHub creates the run a couple of seconds after the dispatch, so the
-    # newest run may still be the previous one: only link it when it is fresh.
     if run and _fresh(run.get("created_at")):
         return f"{t['pipeline_started']} [{run['status']}]({run['html_url']})"
     return t["pipeline_started"]
@@ -283,8 +339,12 @@ def pipeline_report(lang):
     return "\n\n".join(lines)
 
 
+# Interface ------------------------------------------------------------------
+
+
 def build_ui():
-    with gr.Blocks(title="Funding Finder", css=CSS) as demo:
+    with gr.Blocks(title="Funding Finder") as demo:
+        gr.HTML(f"<style>{CSS}</style>")
         with gr.Row(elem_classes=["ff-top-controls"]):
             lang = gr.Radio([("English", "en"), ("Français", "fr")], value="en",
                             show_label=False, container=False,
@@ -305,17 +365,47 @@ def build_ui():
                 title = gr.Markdown(LANG["en"]["title"])
                 subtitle = gr.Markdown(LANG["en"]["subtitle"])
                 with gr.Row():
-                    country = gr.Dropdown(choices(COUNTRIES, "en"), value="any",
-                                          label=LANG["en"]["country"])
-                    sector = gr.Dropdown(choices(SECTORS, "en"), value="any",
-                                         label=LANG["en"]["sector"])
-                    beneficiary = gr.Dropdown(choices(BENEFICIARIES, "en"), value="any",
-                                              label=LANG["en"]["beneficiary"])
-                    funding_type = gr.Dropdown(choices(TYPES, "en"), value="any",
-                                               label=LANG["en"]["type"])
-                only_open = gr.Checkbox(value=True, label=LANG["en"]["open"])
+                    description = gr.Textbox(
+                        label=LANG["en"]["profile_description"],
+                        placeholder=LANG["en"]["profile_description_placeholder"],
+                        lines=3,
+                        scale=3,
+                    )
+                with gr.Row():
+                    country = gr.Dropdown(
+                        label=LANG["en"]["country"],
+                        choices=dropdown(COUNTRIES, "en"),
+                        value="any",
+                    )
+                    sector = gr.Dropdown(
+                        label=LANG["en"]["sector"],
+                        choices=dropdown(SECTORS, "en"),
+                        value="any",
+                    )
+                    beneficiary = gr.Dropdown(
+                        label=LANG["en"]["beneficiary"],
+                        choices=dropdown(BENEFICIARIES, "en"),
+                        value="any",
+                    )
+                    funding_type = gr.Dropdown(
+                        label=LANG["en"]["type"],
+                        choices=dropdown(TYPES, "en"),
+                        value="any",
+                    )
+                with gr.Row():
+                    stage = gr.Dropdown(
+                        label=LANG["en"]["profile_stage"],
+                        choices=dropdown(STAGES, "en"),
+                        value="any",
+                        scale=2,
+                    )
+                    budget = gr.Textbox(label=LANG["en"]["profile_budget"],
+                                        placeholder="EUR 120,000", scale=2)
+                    limit = gr.Slider(1, 20, value=6, step=1, scale=3,
+                                      label=LANG["en"]["profile_limit"])
                 note = gr.Markdown(LANG["en"]["note"])
                 button = gr.Button(LANG["en"]["button"], variant="primary")
+                data_status = gr.Markdown()
                 results = gr.HTML()
                 with gr.Group(
                     visible=False,
@@ -371,18 +461,22 @@ def build_ui():
                         elem_classes=["ff-review-report"],
                     )
 
-                review_state = gr.State({"pairs": [], "decisions": {}})
+                review_state = gr.State(None)
+                decisions = gr.State({})
 
                 button.click(
-                    run,
-                    inputs=[lang, country, sector, beneficiary, funding_type, only_open],
+                    analyse,
+                    inputs=[lang, description, country, sector, beneficiary,
+                            funding_type, stage, budget, limit],
                     outputs=[
                         results,
                         button,
                         review_state,
+                        decisions,
                         review_opportunity,
                         review_panel,
                         review_status_text,
+                        data_status,
                     ],
                     show_progress=False,
                 )
@@ -390,16 +484,17 @@ def build_ui():
                     record_review,
                     inputs=[
                         lang,
+                        decisions,
                         review_state,
                         review_opportunity,
                         review_action,
                         review_rationale,
                     ],
-                    outputs=[review_state, review_status_text],
+                    outputs=[decisions, review_status_text],
                 )
                 review_confirm_button.click(
                     confirm_human_review,
-                    inputs=[lang, review_state],
+                    inputs=[lang, review_state, decisions],
                     outputs=[review_report, review_status_text],
                 )
             with gr.Tab("Chat"):
@@ -587,21 +682,27 @@ def build_ui():
             return (
                 gr.update(value=t["title"]),
                 gr.update(value=t["subtitle"]),
-                gr.update(label=t["country"], choices=choices(COUNTRIES, code)),
-                gr.update(label=t["sector"], choices=choices(SECTORS, code)),
-                gr.update(label=t["beneficiary"], choices=choices(BENEFICIARIES, code)),
-                gr.update(label=t["type"], choices=choices(TYPES, code)),
-                gr.update(label=t["open"]),
+                gr.update(
+                    label=t["profile_description"],
+                    placeholder=t["profile_description_placeholder"],
+                ),
+                gr.update(label=t["country"], choices=dropdown(COUNTRIES, code)),
+                gr.update(label=t["sector"], choices=dropdown(SECTORS, code)),
+                gr.update(label=t["beneficiary"], choices=dropdown(BENEFICIARIES, code)),
+                gr.update(label=t["type"], choices=dropdown(TYPES, code)),
+                gr.update(label=t["profile_stage"], choices=dropdown(STAGES, code)),
+                gr.update(label=t["profile_budget"]),
+                gr.update(label=t["profile_limit"]),
                 gr.update(value=t["note"]),
                 gr.update(value=t["button"]),
                 gr.update(value=t["chat_title"]),
+                gr.update(value=t["chat_intro"]),
+                gr.update(placeholder=t["chat_placeholder"]),
+                gr.update(value=t["chat_send"]),
                 gr.update(value=t["chat_clear"]),
                 gr.update(value=t["chat_doc_title"]),
                 gr.update(value=t["chat_doc_subtitle"]),
                 gr.update(value=t["chat_doc_help"]),
-                gr.update(value=t["chat_intro"]),
-                gr.update(placeholder=t["chat_placeholder"]),
-                gr.update(value=t["chat_send"]),
                 gr.update(label=t["chat_upload"]),
                 gr.update(value=status),
                 remove,
@@ -613,23 +714,6 @@ def build_ui():
                     ],
                     value=theme,
                 ),
-                gr.update(value=t["pipeline_title"]),
-                gr.update(value=t["pipeline_intro"]),
-                gr.update(value=t["pipeline_settings_title"]),
-                gr.update(value=t["pipeline_settings_info"]),
-                gr.update(label=t["pipeline_password"]),
-                gr.update(label=t["pipeline_limit"]),
-                gr.update(value=t["pipeline_ingest_title"]),
-                gr.update(value=t["pipeline_ingest_description"]),
-                gr.update(value=t["pipeline_ingest"]),
-                gr.update(value=t["pipeline_embed_title"]),
-                gr.update(value=t["pipeline_embed_description"]),
-                gr.update(value=t["pipeline_embed"]),
-                gr.update(value=t["pipeline_status_title"]),
-                gr.update(value=t["pipeline_status_description"]),
-                gr.update(value=t["pipeline_refresh"]),
-                gr.update(value=t["pipeline_warning"]),
-                gr.update(value=t["pipeline_confirm"]),
                 gr.update(value=t["review_title"]),
                 gr.update(value=t["review_intro"]),
                 gr.update(label=t["review_opportunity"]),
@@ -652,19 +736,13 @@ def build_ui():
         lang.change(
             translate,
             inputs=[lang, chat_file, theme_mode],
-            outputs=[title, subtitle, country, sector, beneficiary, funding_type,
-                     only_open, note, button, chat_title, chat_clear, chat_doc_title,
-                     chat_doc_subtitle, chat_doc_help, chat_intro, message, send,
-                     chat_file, chat_file_status, chat_file_remove, theme_mode,
-                     pipeline_title, pipeline_intro, pipeline_settings_title,
-                     pipeline_settings_info, pipeline_password, pipeline_limit,
-                     pipeline_ingest_title,
-                     pipeline_ingest_description, ingest_button, pipeline_embed_title,
-                     pipeline_embed_description, embed_button, pipeline_status_title,
-                     pipeline_status_description, refresh_button, ingest_warning,
-                     confirm_button, review_title, review_intro, review_opportunity,
-                     review_action, review_rationale, review_record_button,
-                     review_confirm_button],
+            outputs=[title, subtitle, description, country, sector, beneficiary,
+                     funding_type, stage, budget, limit, note, button, chat_title,
+                     chat_intro, message, send, chat_clear, chat_doc_title,
+                     chat_doc_subtitle, chat_doc_help, chat_file, chat_file_status,
+                     chat_file_remove, theme_mode, review_title, review_intro,
+                     review_opportunity, review_action, review_rationale,
+                     review_record_button, review_confirm_button],
         )
         theme_mode.change(
             fn=None,
@@ -697,14 +775,15 @@ def build_ui():
 
 def main():
     global COLLECTION, CLIENT
-    from common import COLLECTION_NAME, embedding_function  # only exists in the Space repo
+    from common import COLLECTION_NAME, embedding_function  # Space repo only
 
     CLIENT = OpenAI(
         base_url="https://openrouter.ai/api/v1",
         api_key=os.environ["OPENROUTER_API_KEY"],
         timeout=60,
     )
-    COLLECTION = load_index(os.environ.get("COLLECTION", COLLECTION_NAME), embedding_function)
+    COLLECTION = load_index(os.environ.get("COLLECTION", COLLECTION_NAME),
+                            embedding_function)
     build_ui().launch()
 
 

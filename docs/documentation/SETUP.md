@@ -1,20 +1,19 @@
-# Setup and Local Usage — Funding Finder
+﻿# Setup and Local Usage — Funding Finder
 
-> **Verified on 2026-12-12.** These instructions were checked against the repository at
+> **Verified on 2026-12-13.** These instructions were checked against the repository at
 > that date: `python scripts/smoke_test.py` passes, `python -m pytest -q` reports
-> `84 passed`, and the CLI pause/resume flow completes in mock mode.
+> `85 passed`, and the CLI pause/resume flow completes in mock mode.
 >
 > The technical docs are in English. The Spanish documentation tracker is
-> [`docs/documentation/README.md`](README.md). The full documentation index is
-> [`docs/README.md`](../README.md).
+> [`docs/documentation/README.md`](README.md). The documentation index is
+> [`../../README.md`](../../README.md).
 
 ## 1. Prerequisites
 
 - **Python 3.11 or newer.** CI runs Python 3.12; local checks were run on Python 3.14.
 - **Git.**
 - A free **OpenRouter** API key (or another OpenAI-compatible endpoint) for the model
-  steps. A deterministic fallback exists, but see the caveat in §7 before running
-  without a key.
+  steps. Without a key the run still completes on the deterministic fallback.
 
 No GPU is required for the default remote-embedding setup. A local embedding backend is
 optional but downloads the open-weight `Qwen/Qwen3-Embedding-0.6B` model.
@@ -47,13 +46,6 @@ python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
 
-Known packaging notes:
-
-- `requirements.txt` lists `streamlit`, but the deployed UI in `app.py` is **Gradio**;
-  `gradio` is not listed. This does not affect the CLI or the pipeline.
-- `app.py` (the Hugging Face Space) additionally needs `common.py`, which is not in this
-  repository. See §8.
-
 ## 4. Configure environment variables
 
 Create a local `.env` file in the repository root. `.env` is already listed in
@@ -82,18 +74,17 @@ Useful switches:
 | `RAG_LLM_MAX_TOKENS` | `700` | Raise to ~`3000` for the free models: with 700 they return empty completions. The measured run used 3000. |
 | `RAG_AGENT_RESULT_LIMIT` | `10` | Number of retrieved opportunities fed to the agent. |
 
-Every `RAG_*` variable and its default is defined in
-[`src/rag/config.py`](../../src/rag/config.py). Ingestion paths and source settings are in
-[`src/config.py`](../../src/config.py). The full reference is
-[`docs/rag.md`](../rag.md#configuration).
+Every `RAG_*` variable, its default and the ingestion settings are listed in
+[`docs/rag.md` § Configuration](../rag.md#configuration).
 
 > **Do not** put real keys in `README.md`, `docs/`, shell history, or screenshots. The
 > root README uses a placeholder such as `sk-or-v1-...`; that is not a secret.
 
 ## 5. Run the headless pipeline (recommended first check)
 
-Create a profile JSON file. Only `description`, `sector`, `stage`, `location` and
-`budget` are used by the matching rules, but extra fields are accepted.
+Create a profile JSON file. `description` drives the semantic search;
+`sector`, `location`, `beneficiary`, `type`, `stage` and `budget` are optional and are
+read by the retrieval and matching rules (extra fields are accepted).
 
 ```json
 {
@@ -159,33 +150,12 @@ python -m pytest -q              # unit and integration tests
 Expected results at the time of writing:
 
 - `scripts/smoke_test.py` ends with `Walking skeleton OK.`
-- `pytest` reports `84 passed`.
+- `pytest` reports `85 passed`.
 
 The smoke test forces `RAG_AGENT_ENABLED=0` and writes to a temporary directory, so it
 does not touch the real index or `data/runs/`.
 
-## 7. Import-time behaviour in `agent/llm.py` (fixed 2026-12-12)
-
-Earlier versions of this file executed code at module top level:
-
-- If `OPENROUTER_API_KEY` was missing, the module called `sys.exit(...)`.
-- A stray block at the end of the file performed a chat completion and printed the
-  answer **when the module was imported**.
-
-Both were removed on 2026-12-12. Importing `agent.llm` now only defines functions; a
-missing key surfaces as `LLMNotConfiguredError` when a call is attempted, and the
-deterministic fallback handles it. Earlier behaviour had these consequences:
-
-1. Any path that imported extraction or matching — including a mock-mode pipeline run —
-   needed a valid key.
-2. The first import could make one **untracked** chat request, in addition to the calls
-   counted in `RunState.usage`.
-
-Historical note: [`docs/documentation/ARCHITECTURE.md` §9](ARCHITECTURE.md#9-known-implementation-risks-verified)
-records the issue for traceability. Measurements below were taken after the fix, so
-`RunState.usage` covers every chat request.
-
-## 8. Optional: build and query the RAG index
+## 7. Optional: build and query the RAG index
 
 ```bash
 # Quick validation: first 200 rows into a fresh collection
@@ -217,21 +187,7 @@ Index files live under `data/rag_index/` and caches under `data/rag_cache/` and
 `data/cache/rag/`; all are ignored by git. See [`docs/rag.md`](../rag.md) for architecture,
 freshness checks, cost control and troubleshooting.
 
-## 9. The Gradio Space (`app.py`) is not a local entry point
-
-`app.py` is the Hugging Face Space deployment file. Running it from this repository
-alone does not work because:
-
-- it imports `common.py`, which is not present here;
-- it requires `HF_TOKEN`, `OPENROUTER_API_KEY` and `INDEX_REPO`;
-- it downloads the index from a Hugging Face repository;
-- it depends on `gradio` and the ZeroGPU `spaces` runtime.
-
-For local testing, use the CLI and the smoke test. For judge-facing testing, document the
-deployed Space URL in the submission and keep its files synchronized with the Space
-repository.
-
-## 10. Troubleshooting
+## 8. Troubleshooting
 
 | Symptom | Likely cause | Action |
 |---|---|---|
@@ -240,9 +196,11 @@ repository.
 | `data_mode: mock` unexpectedly | `RAG_AGENT_ENABLED` is not `1`, or retrieval failed | Set `RAG_AGENT_ENABLED=1`; check `rag_status` / `rag_error`. |
 | `index_status: stale` | Index older than `RAG_INDEX_MAX_AGE_DAYS` (default 30) | Re-run `python -m src.rag.cli ingest --rebuild`. |
 | Rate-limit errors from a free model | Shared free-tier quota | The code retries, then falls back to deterministic output or the extractive answer. |
-| `ModuleNotFoundError: gradio` | Trying to run `app.py` locally | Use the CLI; `app.py` belongs to the Space. |
+| `ModuleNotFoundError: gradio` | Running `app.py` without the UI dependencies | `python -m pip install -r requirements.txt` (or `pip install gradio` for the Space UI alone). |
+| `NameError: name 'spaces' is not defined` in the Space logs | The Space still runs the old ZeroGPU `app.py` while `spaces` is no longer installed | Redeploy with `app.py`, `agent/`, `src/rag/`, `ui/` and `requirements-space.txt` as `requirements.txt`. |
+| `Index not found` / `RAG error` in the Space | `OPENROUTER_API_KEY` missing, or the 644 MB index download failed | Check the secret and the Space logs; `strict_rag=True` shows the error instead of mock data. |
 
-## 11. Secrets and data hygiene
+## 9. Secrets and data hygiene
 
 - `.env`, `data/`, `out.csv`, `data/funding.duckdb` and RAG indexes are ignored by git.
 - Do not commit generated run reports containing a founder profile.

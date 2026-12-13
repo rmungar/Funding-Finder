@@ -131,6 +131,8 @@ def profile_query(profile: dict[str, Any], extra: str | None = None) -> str:
         parts.append(description)
     for key, label in (
         ("sector", "Sector"),
+        ("beneficiary", "Beneficiario"),
+        ("type", "Tipo"),
         ("stage", "Etapa"),
         ("location", "Ubicación"),
         ("budget", "Presupuesto"),

@@ -2,7 +2,7 @@
 
 > **Reference material.** This is the challenge brief, kept for traceability. It
 > is not part of the submission package and does not describe the implementation.
-> See [`README.md`](README.md) for the documentation index.
+> See [`../README.md`](../README.md) for the documentation index.
 
 Founders lose hours every week on repetitive work: market scans, lead lists, meeting summaries, competitor tracking, first drafts. The **AI Agents for Founders Challenge** invites higher-education students from around the world to build AI agents that take that work off their plate, and give them back time for what no agent should decide for them: judgment.
 

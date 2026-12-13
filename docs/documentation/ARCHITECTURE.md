@@ -6,9 +6,8 @@
 > Face Space is labelled as such.
 >
 > For the Spanish documentation tracker and submission checklist, see
-> [`docs/documentation/README.md`](README.md). For the full documentation index
-> (canonical sources, dated index snapshots and internal material), see
-> [`docs/README.md`](../README.md).
+> [`docs/documentation/README.md`](README.md). For the documentation index
+> (canonical sources and dated index snapshots), see [`../../README.md`](../../README.md).
 
 ## 1. What the system does
 
@@ -239,16 +238,18 @@ python -m agent.cli doctor
 
 ### Gradio Space (`app.py`)
 
-`app.py` is the deployed Hugging Face Space entry point. It is **not runnable from this
-repository alone**:
+`app.py` is the deployed Hugging Face Space entry point and runs the same agent as the
+CLI: it calls `agent/pipeline.py` with `RAG_AGENT_ENABLED=1` and `strict_rag=True`, so the
+demo cannot silently fall back to mock data. The index is the published
+`carlosfr05/funding_finder_index` dataset (same 22,048 records and 31,561 chunks as the
+local build), downloaded once through `snapshot_download` and exposed as
+`RAG_INDEX_DIR`; embeddings are remote, so the Space needs no GPU.
 
-- It imports `common.py`, which is not present in this repository.
-- It requires `HF_TOKEN`, `OPENROUTER_API_KEY`, and `INDEX_REPO`.
-- It depends on `gradio` and the ZeroGPU `spaces` package, while
-  `requirements.txt` lists `streamlit` and does not list `gradio`.
-
-Treat `app.py` as deployment code to be documented/synchronized with the Space repo; do
-not assume `pip install -r requirements.txt && python app.py` works locally.
+The Space repository contains `app.py`, `agent/`, `src/rag/`, `ui/` and
+`requirements-space.txt` (renamed to `requirements.txt`); its only secret is
+`OPENROUTER_API_KEY`. Running `python app.py` in this repository works too: it uses
+`data/rag_index` when that directory holds a Chroma database and otherwise downloads the
+published one.
 
 ## 9. Known implementation risks (verified)
 
@@ -266,8 +267,11 @@ documentation-only change.
      completion were removed. A missing key now raises `LLMNotConfiguredError` only when
      a call is attempted. Verified with `python -m py_compile agent/llm.py` and by the
      measured run in [`measurements/`](measurements/).
-2. **Requirements mismatch.** `requirements.txt` declares `streamlit`, but the shipped
-   UI is Gradio; `gradio` is missing.
+2. **The deployed Space can lag behind this repository.** The live build still runs the
+   older ZeroGPU `app.py` and now fails with `NameError: name 'spaces' is not defined`,
+   because `spaces` is no longer installed. Redeploy with this repository's `app.py`,
+   `agent/`, `src/rag/`, `ui/` and `requirements-space.txt` (renamed to
+   `requirements.txt`), and set `OPENROUTER_API_KEY`.
 3. **`main.py` is empty.** It is not an entry point.
 4. **README/plan drift.** Some root README sections describe intended product behaviour,
    not implemented behaviour. The new docs separate the two.
