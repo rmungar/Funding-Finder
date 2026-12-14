@@ -1,0 +1,1037 @@
+{
+  "run_id": "5f5fad05",
+  "user_input": {
+    "description": "Cooperativa agricola ecologica que quiere instalar riego eficiente y trazabilidad digital de la produccion",
+    "sector": "agroalimentario",
+    "stage": "consolidada",
+    "location": "Andalucia, Espana",
+    "budget": "90000 EUR"
+  },
+  "step": null,
+  "status": "done",
+  "items": [
+    {
+      "id": "bdns:935069",
+      "name": "Subvención de concesión directa a Cooperativas Agroalimentarias de España U. de COOP. para la realización de actividades de fomento y apoyo a los seguros agrarios en 2026",
+      "organization": "ESTADO / MINISTERIO DE AGRICULTURA, PESCA Y ALIMENTACIÓN / ENTIDAD ESTATAL DE SEGUROS AGRARIOS - ENESA",
+      "deadline": "09/10/2026 02/11/2026",
+      "amount": "215500.0",
+      "url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/935069",
+      "last_verified": "2026-12-09",
+      "criteria": [
+        {
+          "id": "c1",
+          "text": "La subvención es de concesión directa a Cooperativas Agroalimentarias de España U. de COOP.",
+          "verdict": "unclear",
+          "evidence": "Subvención de concesión directa a Cooperativas Agroalimentarias de España U. de COOP. para la realización de actividades de fomento y apoyo a los seguros agrarios en 2026",
+          "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/935069",
+          "note": "El criterio mezcla varios campos; revísalo en las bases.",
+          "category": "eligibility"
+        },
+        {
+          "id": "c2",
+          "text": "Los beneficiarios son personas jurídicas que no desarrollan actividad económica.",
+          "verdict": "unclear",
+          "evidence": "Beneficiarios: PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA",
+          "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/935069",
+          "note": "El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.",
+          "category": "eligibility"
+        },
+        {
+          "id": "c3",
+          "text": "El sector es agricultura, ganadería, silvicultura y pesca.",
+          "verdict": "unclear",
+          "evidence": "Sectores: AGRICULTURA, GANADERÍA, SILVICULTURA Y PESCA",
+          "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/935069",
+          "note": "El perfil no menciona el sector del criterio; conviene revisarlo.",
+          "category": "sector"
+        },
+        {
+          "id": "c4",
+          "text": "El ámbito geográfico es España.",
+          "verdict": "met",
+          "evidence": "Ámbito geográfico: ES / España",
+          "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/935069",
+          "note": "El perfil está en espana, como pide el criterio.",
+          "category": "location"
+        },
+        {
+          "id": "c5",
+          "text": "La finalidad es la realización de actividades de fomento y apoyo a los seguros agrarios en 2026.",
+          "verdict": "unclear",
+          "evidence": "para la realización de actividades de fomento y apoyo a los seguros agrarios en 2026",
+          "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/935069",
+          "note": "El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.",
+          "category": "other"
+        }
+      ],
+      "required_documents": [],
+      "included": true,
+      "is_mock": false,
+      "exclusion_reason": null,
+      "relaxed_filters": [
+        "sectores/beneficiarios"
+      ],
+      "low_confidence": true,
+      "extraction_status": "ok",
+      "extraction_error": null,
+      "requirements_notes": [
+        "Estado indicado como sin_plazo aunque se indica Periodo de solicitud: 09/10/2026 02/11/2026",
+        "No se describen documentos requeridos ni requisitos adicionales en los fragmentos"
+      ]
+    },
+    {
+      "id": "bdns:945585",
+      "name": "RESOLUCIÓN SEMA POR LA QUE SE CONCEDE UNA SUBVENCIÓN A LA C.A. CANARIAS PREVISTA EN LPGE 2023, PRORROGADOS PARA 2026, PARA ABARATAR A LOS AGRICULTORES EL SOBRECOSTE DE LA DESALACIÓN Y DE LA EXTRACCIÓN DE AGUA DE POZOS Y DE GALERÍAS PARA EL RIEGO AGRICOLA",
+      "organization": "ESTADO / MINISTERIO PARA LA TRANSICIÓN ECOLÓGICA Y EL RETO DEMOGRÁFICO / DIRECCIÓN GENERAL DEL AGUA",
+      "deadline": "2026-12-31",
+      "amount": "8000000.0",
+      "url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/945585",
+      "last_verified": "2026-12-09",
+      "criteria": [
+        {
+          "id": "c1",
+          "text": "Los beneficiarios son personas jurídicas que no desarrollan actividad económica",
+          "verdict": "unclear",
+          "evidence": "Beneficiarios: PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA",
+          "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/945585",
+          "note": "El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.",
+          "category": "eligibility"
+        },
+        {
+          "id": "c2",
+          "text": "El sector es agricultura, ganadería, silvicultura y pesca",
+          "verdict": "unclear",
+          "evidence": "Sectores: AGRICULTURA, GANADERÍA, SILVICULTURA Y PESCA",
+          "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/945585",
+          "note": "El perfil no menciona el sector del criterio; conviene revisarlo.",
+          "category": "sector"
+        },
+        {
+          "id": "c3",
+          "text": "El ámbito geográfico es ES / España",
+          "verdict": "met",
+          "evidence": "Ámbito geográfico: ES / España",
+          "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/945585",
+          "note": "El perfil está en espana, como pide el criterio.",
+          "category": "location"
+        },
+        {
+          "id": "c4",
+          "text": "La subvención se concede a la C.A. Canarias",
+          "verdict": "unclear",
+          "evidence": "SE CONCEDE UNA SUBVENCIÓN A LA C.A. CANARIAS",
+          "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/945585",
+          "note": "El criterio mezcla varios campos; revísalo en las bases.",
+          "category": "location"
+        },
+        {
+          "id": "c5",
+          "text": "La finalidad es abaratar a los agricultores el sobrecoste de la desalación y de la extracción de agua de pozos y de galerías para el riego agrícola",
+          "verdict": "unclear",
+          "evidence": "PARA ABARATAR A LOS AGRICULTORES EL SOBRECOSTE DE LA DESALACIÓN",
+          "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/945585",
+          "note": "El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.",
+          "category": "other"
+        }
+      ],
+      "required_documents": [],
+      "included": true,
+      "is_mock": false,
+      "exclusion_reason": null,
+      "relaxed_filters": [
+        "sectores/beneficiarios"
+      ],
+      "low_confidence": true,
+      "extraction_status": "ok",
+      "extraction_error": null,
+      "requirements_notes": [
+        "El texto indica ámbito geográfico ES / España pero el título menciona subvención a la C.A. Canarias",
+        "Beneficiarios indicados como personas jurídicas que no desarrollan actividad económica, mientras el título menciona abaratar costes a agricultores"
+      ]
+    },
+    {
+      "id": "bdns:938288",
+      "name": "Resolución de la Conselleria de Agricultura, Agua, Ganadería y Pesca por la que se concede una subvención al Comité de Agricultura Ecológica de la Comunitat Valenciana para la mejora de sus estructuras de gestión y control en el ejercicio 2026",
+      "organization": "AUTONOMICA / COMUNITAT VALENCIANA / SECRETARÍA AUTONÓMICA DE AGRICULTURA, AGUA, GANADERÍA Y PESCA",
+      "deadline": "sin_plazo",
+      "amount": "100000.0",
+      "url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/938288",
+      "last_verified": "2026-12-09",
+      "criteria": [
+        {
+          "id": "c1",
+          "text": "La subvención se concede al Comité de Agricultura Ecológica de la Comunitat Valenciana",
+          "verdict": "unclear",
+          "evidence": "se concede una subvención al Comité de Agricultura Ecológica de la Comunitat Valenciana",
+          "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/938288",
+          "note": "El perfil no menciona el sector del criterio; conviene revisarlo.",
+          "category": "eligibility"
+        },
+        {
+          "id": "c2",
+          "text": "Beneficiarios: PYME y personas físicas que desarrollan actividad económica",
+          "verdict": "unclear",
+          "evidence": "Beneficiarios: PYME Y PERSONAS FÍSICAS QUE DESARROLLAN ACTIVIDAD ECONÓMICA",
+          "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/938288",
+          "note": "El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.",
+          "category": "eligibility"
+        },
+        {
+          "id": "c3",
+          "text": "Ámbito geográfico: ES / España",
+          "verdict": "met",
+          "evidence": "Ámbito geográfico: ES / España",
+          "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/938288",
+          "note": "El perfil está en espana, como pide el criterio.",
+          "category": "location"
+        },
+        {
+          "id": "c4",
+          "text": "Sector: Actividades administrativas y servicios auxiliares",
+          "verdict": "unclear",
+          "evidence": "Sectores: ACTIVIDADES ADMINISTRATIVAS Y SERVICIOS AUXILIARES",
+          "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/938288",
+          "note": "El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.",
+          "category": "sector"
+        },
+        {
+          "id": "c5",
+          "text": "Tipo de concesión: directa - instrumental",
+          "verdict": "unclear",
+          "evidence": "Tipo: Concesión directa - instrumental",
+          "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/938288",
+          "note": "El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.",
+          "category": "other"
+        }
+      ],
+      "required_documents": [],
+      "included": true,
+      "is_mock": false,
+      "exclusion_reason": null,
+      "relaxed_filters": [
+        "sectores/beneficiarios"
+      ],
+      "low_confidence": true,
+      "extraction_status": "ok",
+      "extraction_error": null,
+      "requirements_notes": [
+        "Ambigüedad: el título indica concesión al Comité de Agricultura Ecológica de la Comunitat Valenciana, mientras el campo Beneficiarios indica PYME Y PERSONAS FÍSICAS QUE DESARROLLAN ACTIVIDAD ECONÓMICA",
+        "Estado indicado como sin_plazo; no se indica fecha límite concreta"
+      ]
+    },
+    {
+      "id": "bdns:937919",
+      "name": "Convenio entre la Generalitat, a través de la Conselleria de Agricultura, agua, Ganaderia y pesca y el IVIE para el desarrollo de metodologías, estudios y análisis de la cadena de valor en el sector agroalimentario.2026",
+      "organization": "AUTONOMICA / COMUNITAT VALENCIANA / SECRETARÍA AUTONÓMICA DE AGRICULTURA, GANADERÍA Y PESCA",
+      "deadline": "SEGÚN CONVENIO",
+      "amount": "100000.0",
+      "url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/937919",
+      "last_verified": "2026-12-09",
+      "criteria": [
+        {
+          "id": "c1",
+          "text": "Beneficiarios: personas jurídicas que no desarrollan actividad económica",
+          "verdict": "unclear",
+          "evidence": "Beneficiarios: PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA",
+          "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/937919",
+          "note": "El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.",
+          "category": "eligibility"
+        },
+        {
+          "id": "c2",
+          "text": "Sector elegible: agricultura, ganadería, silvicultura y pesca",
+          "verdict": "unclear",
+          "evidence": "Sectores: AGRICULTURA, GANADERÍA, SILVICULTURA Y PESCA",
+          "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/937919",
+          "note": "El perfil no menciona el sector del criterio; conviene revisarlo.",
+          "category": "sector"
+        },
+        {
+          "id": "c3",
+          "text": "Ámbito geográfico: ES / España",
+          "verdict": "met",
+          "evidence": "Ámbito geográfico: ES / España",
+          "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/937919",
+          "note": "El perfil está en espana, como pide el criterio.",
+          "category": "location"
+        },
+        {
+          "id": "c4",
+          "text": "Tipo de concesión: directa - instrumental",
+          "verdict": "unclear",
+          "evidence": "Tipo: Concesión directa - instrumental",
+          "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/937919",
+          "note": "El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.",
+          "category": "other"
+        }
+      ],
+      "required_documents": [],
+      "included": true,
+      "is_mock": false,
+      "exclusion_reason": null,
+      "relaxed_filters": [
+        "sectores/beneficiarios"
+      ],
+      "low_confidence": true,
+      "extraction_status": "ok",
+      "extraction_error": null,
+      "requirements_notes": [
+        "Periodo de solicitud indicado como 'SEGÚN CONVENIO' y estado 'sin_plazo', sin fecha concreta",
+        "No se detallan documentos requeridos en los fragmentos"
+      ]
+    },
+    {
+      "id": "bdns:942057",
+      "name": "Convocatoria de subvenciones para proyectos de entidades que articulen el sector de la cultura digital",
+      "organization": "AUTONOMICA / CATALUÑA / OFICINA DE SUPORT A LA INICIATIVA CULTURAL",
+      "deadline": "2026-12-15",
+      "amount": "300000.0",
+      "url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/942057",
+      "last_verified": "2026-12-09",
+      "criteria": [
+        {
+          "id": "c1",
+          "text": "Los beneficiarios son personas jurídicas que no desarrollan actividad económica",
+          "verdict": "unclear",
+          "evidence": "Beneficiarios: PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA",
+          "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/942057",
+          "note": "El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.",
+          "category": "eligibility"
+        },
+        {
+          "id": "c2",
+          "text": "Los proyectos deben ser de entidades que articulen el sector de la cultura digital",
+          "verdict": "met",
+          "evidence": "Convocatoria de subvenciones para proyectos de entidades que articulen el sector de la cultura digital",
+          "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/942057",
+          "note": "El perfil menciona 'digital', que aparece en el criterio.",
+          "category": "eligibility"
+        },
+        {
+          "id": "c3",
+          "text": "El sector es actividades de creación artística y artes escénicas",
+          "verdict": "unclear",
+          "evidence": "Sectores: Actividades de creación artística y artes escénicas",
+          "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/942057",
+          "note": "El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.",
+          "category": "sector"
+        },
+        {
+          "id": "c4",
+          "text": "El ámbito geográfico es ES / España",
+          "verdict": "met",
+          "evidence": "Ámbito geográfico: ES / España",
+          "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/942057",
+          "note": "El perfil está en espana, como pide el criterio.",
+          "category": "location"
+        }
+      ],
+      "required_documents": [],
+      "included": true,
+      "is_mock": false,
+      "exclusion_reason": null,
+      "relaxed_filters": [
+        "sectores/beneficiarios"
+      ],
+      "low_confidence": true,
+      "extraction_status": "ok",
+      "extraction_error": null,
+      "requirements_notes": [
+        "El fragmento solo contiene metadatos; no se especifican documentos requeridos ni requisitos adicionales."
+      ]
+    },
+    {
+      "id": "bdns:938034",
+      "name": "Ayuda cooperativas en comun",
+      "organization": "AUTONOMICA / LA RIOJA / CONSEJERÍA DE AGRICULTURA, GANADERÍA, MUNDO RURAL Y MEDIO AMBIENTE",
+      "deadline": "Desde el día siguiente a la publicación del extracto de convocatoria cinco días hábiles siguientes a la publicación del extracto de la convocatori",
+      "amount": "150000.0",
+      "url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/938034",
+      "last_verified": "2026-12-09",
+      "criteria": [
+        {
+          "id": "c1",
+          "text": "Ser PYME o persona física que desarrolla actividad económica",
+          "verdict": "unclear",
+          "evidence": "Beneficiarios: PYME Y PERSONAS FÍSICAS QUE DESARROLLAN ACTIVIDAD ECONÓMICA",
+          "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/938034",
+          "note": "El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.",
+          "category": "eligibility"
+        },
+        {
+          "id": "c2",
+          "text": "Sector de agricultura, ganadería, caza y servicios relacionados con las mismas",
+          "verdict": "unclear",
+          "evidence": "Sectores: Agricultura, ganadería, caza y servicios relacionados con las mismas",
+          "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/938034",
+          "note": "El perfil no menciona el sector del criterio; conviene revisarlo.",
+          "category": "sector"
+        },
+        {
+          "id": "c3",
+          "text": "Ámbito geográfico ES / España",
+          "verdict": "met",
+          "evidence": "Ámbito geográfico: ES / España",
+          "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/938034",
+          "note": "El perfil está en espana, como pide el criterio.",
+          "category": "location"
+        },
+        {
+          "id": "c4",
+          "text": "Ayudas para la promoción del dimensionamiento del sector cooperativo de explotación en común de la tierra",
+          "verdict": "unclear",
+          "evidence": "Bases reguladoras: Ayudas para la promoción del dimensionamiento del sector cooperativo de explotación en común de la tierra",
+          "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/938034",
+          "note": "El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.",
+          "category": "eligibility"
+        }
+      ],
+      "required_documents": [],
+      "included": true,
+      "is_mock": false,
+      "exclusion_reason": null,
+      "relaxed_filters": [
+        "sectores/beneficiarios"
+      ],
+      "low_confidence": true,
+      "extraction_status": "ok",
+      "extraction_error": null,
+      "requirements_notes": [
+        "Estado indicado como sin_plazo pero se indica un periodo de solicitud de cinco días hábiles",
+        "El texto del periodo de solicitud aparece truncado en 'convocatori'",
+        "Ámbito geográfico indicado como ES / España pese a organismo autonómico de La Rioja"
+      ]
+    }
+  ],
+  "human_decisions": [
+    {
+      "checkpoint": "checkpoint_1",
+      "item_id": "bdns:935069",
+      "criterion_id": null,
+      "action": "confirm",
+      "new_value": null,
+      "rationale": "Auto-confirmación del CLI headless.",
+      "timestamp": "2026-12-14T11:09:41+00:00"
+    },
+    {
+      "checkpoint": "checkpoint_1",
+      "item_id": "bdns:945585",
+      "criterion_id": null,
+      "action": "confirm",
+      "new_value": null,
+      "rationale": "Auto-confirmación del CLI headless.",
+      "timestamp": "2026-12-14T11:09:41+00:00"
+    },
+    {
+      "checkpoint": "checkpoint_1",
+      "item_id": "bdns:938288",
+      "criterion_id": null,
+      "action": "confirm",
+      "new_value": null,
+      "rationale": "Auto-confirmación del CLI headless.",
+      "timestamp": "2026-12-14T11:09:41+00:00"
+    },
+    {
+      "checkpoint": "checkpoint_1",
+      "item_id": "bdns:937919",
+      "criterion_id": null,
+      "action": "confirm",
+      "new_value": null,
+      "rationale": "Auto-confirmación del CLI headless.",
+      "timestamp": "2026-12-14T11:09:41+00:00"
+    },
+    {
+      "checkpoint": "checkpoint_1",
+      "item_id": "bdns:942057",
+      "criterion_id": null,
+      "action": "confirm",
+      "new_value": null,
+      "rationale": "Auto-confirmación del CLI headless.",
+      "timestamp": "2026-12-14T11:09:41+00:00"
+    },
+    {
+      "checkpoint": "checkpoint_1",
+      "item_id": "bdns:938034",
+      "criterion_id": null,
+      "action": "confirm",
+      "new_value": null,
+      "rationale": "Auto-confirmación del CLI headless.",
+      "timestamp": "2026-12-14T11:09:41+00:00"
+    }
+  ],
+  "output": {
+    "title": "Funding Finder - shortlist",
+    "generated_at": "2026-12-14T11:09:41+00:00",
+    "summary": "6 de 6 incluidas; 0 excluidas por requisitos insuficientes.",
+    "counts": {
+      "met": 7,
+      "unclear": 20,
+      "not_met": 0
+    },
+    "shortlist": [
+      {
+        "id": "bdns:935069",
+        "name": "Subvención de concesión directa a Cooperativas Agroalimentarias de España U. de COOP. para la realización de actividades de fomento y apoyo a los seguros agrarios en 2026",
+        "organization": "ESTADO / MINISTERIO DE AGRICULTURA, PESCA Y ALIMENTACIÓN / ENTIDAD ESTATAL DE SEGUROS AGRARIOS - ENESA",
+        "deadline": "09/10/2026 02/11/2026",
+        "amount": "215500.0",
+        "url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/935069",
+        "last_verified": "2026-12-09",
+        "criteria": [
+          {
+            "id": "c1",
+            "text": "La subvención es de concesión directa a Cooperativas Agroalimentarias de España U. de COOP.",
+            "verdict": "unclear",
+            "evidence": "Subvención de concesión directa a Cooperativas Agroalimentarias de España U. de COOP. para la realización de actividades de fomento y apoyo a los seguros agrarios en 2026",
+            "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/935069",
+            "note": "El criterio mezcla varios campos; revísalo en las bases.",
+            "category": "eligibility"
+          },
+          {
+            "id": "c2",
+            "text": "Los beneficiarios son personas jurídicas que no desarrollan actividad económica.",
+            "verdict": "unclear",
+            "evidence": "Beneficiarios: PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA",
+            "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/935069",
+            "note": "El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.",
+            "category": "eligibility"
+          },
+          {
+            "id": "c3",
+            "text": "El sector es agricultura, ganadería, silvicultura y pesca.",
+            "verdict": "unclear",
+            "evidence": "Sectores: AGRICULTURA, GANADERÍA, SILVICULTURA Y PESCA",
+            "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/935069",
+            "note": "El perfil no menciona el sector del criterio; conviene revisarlo.",
+            "category": "sector"
+          },
+          {
+            "id": "c4",
+            "text": "El ámbito geográfico es España.",
+            "verdict": "met",
+            "evidence": "Ámbito geográfico: ES / España",
+            "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/935069",
+            "note": "El perfil está en espana, como pide el criterio.",
+            "category": "location"
+          },
+          {
+            "id": "c5",
+            "text": "La finalidad es la realización de actividades de fomento y apoyo a los seguros agrarios en 2026.",
+            "verdict": "unclear",
+            "evidence": "para la realización de actividades de fomento y apoyo a los seguros agrarios en 2026",
+            "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/935069",
+            "note": "El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.",
+            "category": "other"
+          }
+        ],
+        "required_documents": [],
+        "included": true,
+        "is_mock": false,
+        "exclusion_reason": null,
+        "relaxed_filters": [
+          "sectores/beneficiarios"
+        ],
+        "low_confidence": true,
+        "extraction_status": "ok",
+        "extraction_error": null,
+        "requirements_notes": [
+          "Estado indicado como sin_plazo aunque se indica Periodo de solicitud: 09/10/2026 02/11/2026",
+          "No se describen documentos requeridos ni requisitos adicionales en los fragmentos"
+        ]
+      },
+      {
+        "id": "bdns:945585",
+        "name": "RESOLUCIÓN SEMA POR LA QUE SE CONCEDE UNA SUBVENCIÓN A LA C.A. CANARIAS PREVISTA EN LPGE 2023, PRORROGADOS PARA 2026, PARA ABARATAR A LOS AGRICULTORES EL SOBRECOSTE DE LA DESALACIÓN Y DE LA EXTRACCIÓN DE AGUA DE POZOS Y DE GALERÍAS PARA EL RIEGO AGRICOLA",
+        "organization": "ESTADO / MINISTERIO PARA LA TRANSICIÓN ECOLÓGICA Y EL RETO DEMOGRÁFICO / DIRECCIÓN GENERAL DEL AGUA",
+        "deadline": "2026-12-31",
+        "amount": "8000000.0",
+        "url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/945585",
+        "last_verified": "2026-12-09",
+        "criteria": [
+          {
+            "id": "c1",
+            "text": "Los beneficiarios son personas jurídicas que no desarrollan actividad económica",
+            "verdict": "unclear",
+            "evidence": "Beneficiarios: PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA",
+            "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/945585",
+            "note": "El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.",
+            "category": "eligibility"
+          },
+          {
+            "id": "c2",
+            "text": "El sector es agricultura, ganadería, silvicultura y pesca",
+            "verdict": "unclear",
+            "evidence": "Sectores: AGRICULTURA, GANADERÍA, SILVICULTURA Y PESCA",
+            "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/945585",
+            "note": "El perfil no menciona el sector del criterio; conviene revisarlo.",
+            "category": "sector"
+          },
+          {
+            "id": "c3",
+            "text": "El ámbito geográfico es ES / España",
+            "verdict": "met",
+            "evidence": "Ámbito geográfico: ES / España",
+            "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/945585",
+            "note": "El perfil está en espana, como pide el criterio.",
+            "category": "location"
+          },
+          {
+            "id": "c4",
+            "text": "La subvención se concede a la C.A. Canarias",
+            "verdict": "unclear",
+            "evidence": "SE CONCEDE UNA SUBVENCIÓN A LA C.A. CANARIAS",
+            "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/945585",
+            "note": "El criterio mezcla varios campos; revísalo en las bases.",
+            "category": "location"
+          },
+          {
+            "id": "c5",
+            "text": "La finalidad es abaratar a los agricultores el sobrecoste de la desalación y de la extracción de agua de pozos y de galerías para el riego agrícola",
+            "verdict": "unclear",
+            "evidence": "PARA ABARATAR A LOS AGRICULTORES EL SOBRECOSTE DE LA DESALACIÓN",
+            "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/945585",
+            "note": "El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.",
+            "category": "other"
+          }
+        ],
+        "required_documents": [],
+        "included": true,
+        "is_mock": false,
+        "exclusion_reason": null,
+        "relaxed_filters": [
+          "sectores/beneficiarios"
+        ],
+        "low_confidence": true,
+        "extraction_status": "ok",
+        "extraction_error": null,
+        "requirements_notes": [
+          "El texto indica ámbito geográfico ES / España pero el título menciona subvención a la C.A. Canarias",
+          "Beneficiarios indicados como personas jurídicas que no desarrollan actividad económica, mientras el título menciona abaratar costes a agricultores"
+        ]
+      },
+      {
+        "id": "bdns:938288",
+        "name": "Resolución de la Conselleria de Agricultura, Agua, Ganadería y Pesca por la que se concede una subvención al Comité de Agricultura Ecológica de la Comunitat Valenciana para la mejora de sus estructuras de gestión y control en el ejercicio 2026",
+        "organization": "AUTONOMICA / COMUNITAT VALENCIANA / SECRETARÍA AUTONÓMICA DE AGRICULTURA, AGUA, GANADERÍA Y PESCA",
+        "deadline": "sin_plazo",
+        "amount": "100000.0",
+        "url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/938288",
+        "last_verified": "2026-12-09",
+        "criteria": [
+          {
+            "id": "c1",
+            "text": "La subvención se concede al Comité de Agricultura Ecológica de la Comunitat Valenciana",
+            "verdict": "unclear",
+            "evidence": "se concede una subvención al Comité de Agricultura Ecológica de la Comunitat Valenciana",
+            "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/938288",
+            "note": "El perfil no menciona el sector del criterio; conviene revisarlo.",
+            "category": "eligibility"
+          },
+          {
+            "id": "c2",
+            "text": "Beneficiarios: PYME y personas físicas que desarrollan actividad económica",
+            "verdict": "unclear",
+            "evidence": "Beneficiarios: PYME Y PERSONAS FÍSICAS QUE DESARROLLAN ACTIVIDAD ECONÓMICA",
+            "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/938288",
+            "note": "El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.",
+            "category": "eligibility"
+          },
+          {
+            "id": "c3",
+            "text": "Ámbito geográfico: ES / España",
+            "verdict": "met",
+            "evidence": "Ámbito geográfico: ES / España",
+            "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/938288",
+            "note": "El perfil está en espana, como pide el criterio.",
+            "category": "location"
+          },
+          {
+            "id": "c4",
+            "text": "Sector: Actividades administrativas y servicios auxiliares",
+            "verdict": "unclear",
+            "evidence": "Sectores: ACTIVIDADES ADMINISTRATIVAS Y SERVICIOS AUXILIARES",
+            "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/938288",
+            "note": "El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.",
+            "category": "sector"
+          },
+          {
+            "id": "c5",
+            "text": "Tipo de concesión: directa - instrumental",
+            "verdict": "unclear",
+            "evidence": "Tipo: Concesión directa - instrumental",
+            "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/938288",
+            "note": "El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.",
+            "category": "other"
+          }
+        ],
+        "required_documents": [],
+        "included": true,
+        "is_mock": false,
+        "exclusion_reason": null,
+        "relaxed_filters": [
+          "sectores/beneficiarios"
+        ],
+        "low_confidence": true,
+        "extraction_status": "ok",
+        "extraction_error": null,
+        "requirements_notes": [
+          "Ambigüedad: el título indica concesión al Comité de Agricultura Ecológica de la Comunitat Valenciana, mientras el campo Beneficiarios indica PYME Y PERSONAS FÍSICAS QUE DESARROLLAN ACTIVIDAD ECONÓMICA",
+          "Estado indicado como sin_plazo; no se indica fecha límite concreta"
+        ]
+      },
+      {
+        "id": "bdns:937919",
+        "name": "Convenio entre la Generalitat, a través de la Conselleria de Agricultura, agua, Ganaderia y pesca y el IVIE para el desarrollo de metodologías, estudios y análisis de la cadena de valor en el sector agroalimentario.2026",
+        "organization": "AUTONOMICA / COMUNITAT VALENCIANA / SECRETARÍA AUTONÓMICA DE AGRICULTURA, GANADERÍA Y PESCA",
+        "deadline": "SEGÚN CONVENIO",
+        "amount": "100000.0",
+        "url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/937919",
+        "last_verified": "2026-12-09",
+        "criteria": [
+          {
+            "id": "c1",
+            "text": "Beneficiarios: personas jurídicas que no desarrollan actividad económica",
+            "verdict": "unclear",
+            "evidence": "Beneficiarios: PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA",
+            "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/937919",
+            "note": "El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.",
+            "category": "eligibility"
+          },
+          {
+            "id": "c2",
+            "text": "Sector elegible: agricultura, ganadería, silvicultura y pesca",
+            "verdict": "unclear",
+            "evidence": "Sectores: AGRICULTURA, GANADERÍA, SILVICULTURA Y PESCA",
+            "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/937919",
+            "note": "El perfil no menciona el sector del criterio; conviene revisarlo.",
+            "category": "sector"
+          },
+          {
+            "id": "c3",
+            "text": "Ámbito geográfico: ES / España",
+            "verdict": "met",
+            "evidence": "Ámbito geográfico: ES / España",
+            "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/937919",
+            "note": "El perfil está en espana, como pide el criterio.",
+            "category": "location"
+          },
+          {
+            "id": "c4",
+            "text": "Tipo de concesión: directa - instrumental",
+            "verdict": "unclear",
+            "evidence": "Tipo: Concesión directa - instrumental",
+            "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/937919",
+            "note": "El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.",
+            "category": "other"
+          }
+        ],
+        "required_documents": [],
+        "included": true,
+        "is_mock": false,
+        "exclusion_reason": null,
+        "relaxed_filters": [
+          "sectores/beneficiarios"
+        ],
+        "low_confidence": true,
+        "extraction_status": "ok",
+        "extraction_error": null,
+        "requirements_notes": [
+          "Periodo de solicitud indicado como 'SEGÚN CONVENIO' y estado 'sin_plazo', sin fecha concreta",
+          "No se detallan documentos requeridos en los fragmentos"
+        ]
+      },
+      {
+        "id": "bdns:942057",
+        "name": "Convocatoria de subvenciones para proyectos de entidades que articulen el sector de la cultura digital",
+        "organization": "AUTONOMICA / CATALUÑA / OFICINA DE SUPORT A LA INICIATIVA CULTURAL",
+        "deadline": "2026-12-15",
+        "amount": "300000.0",
+        "url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/942057",
+        "last_verified": "2026-12-09",
+        "criteria": [
+          {
+            "id": "c1",
+            "text": "Los beneficiarios son personas jurídicas que no desarrollan actividad económica",
+            "verdict": "unclear",
+            "evidence": "Beneficiarios: PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA",
+            "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/942057",
+            "note": "El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.",
+            "category": "eligibility"
+          },
+          {
+            "id": "c2",
+            "text": "Los proyectos deben ser de entidades que articulen el sector de la cultura digital",
+            "verdict": "met",
+            "evidence": "Convocatoria de subvenciones para proyectos de entidades que articulen el sector de la cultura digital",
+            "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/942057",
+            "note": "El perfil menciona 'digital', que aparece en el criterio.",
+            "category": "eligibility"
+          },
+          {
+            "id": "c3",
+            "text": "El sector es actividades de creación artística y artes escénicas",
+            "verdict": "unclear",
+            "evidence": "Sectores: Actividades de creación artística y artes escénicas",
+            "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/942057",
+            "note": "El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.",
+            "category": "sector"
+          },
+          {
+            "id": "c4",
+            "text": "El ámbito geográfico es ES / España",
+            "verdict": "met",
+            "evidence": "Ámbito geográfico: ES / España",
+            "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/942057",
+            "note": "El perfil está en espana, como pide el criterio.",
+            "category": "location"
+          }
+        ],
+        "required_documents": [],
+        "included": true,
+        "is_mock": false,
+        "exclusion_reason": null,
+        "relaxed_filters": [
+          "sectores/beneficiarios"
+        ],
+        "low_confidence": true,
+        "extraction_status": "ok",
+        "extraction_error": null,
+        "requirements_notes": [
+          "El fragmento solo contiene metadatos; no se especifican documentos requeridos ni requisitos adicionales."
+        ]
+      },
+      {
+        "id": "bdns:938034",
+        "name": "Ayuda cooperativas en comun",
+        "organization": "AUTONOMICA / LA RIOJA / CONSEJERÍA DE AGRICULTURA, GANADERÍA, MUNDO RURAL Y MEDIO AMBIENTE",
+        "deadline": "Desde el día siguiente a la publicación del extracto de convocatoria cinco días hábiles siguientes a la publicación del extracto de la convocatori",
+        "amount": "150000.0",
+        "url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/938034",
+        "last_verified": "2026-12-09",
+        "criteria": [
+          {
+            "id": "c1",
+            "text": "Ser PYME o persona física que desarrolla actividad económica",
+            "verdict": "unclear",
+            "evidence": "Beneficiarios: PYME Y PERSONAS FÍSICAS QUE DESARROLLAN ACTIVIDAD ECONÓMICA",
+            "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/938034",
+            "note": "El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.",
+            "category": "eligibility"
+          },
+          {
+            "id": "c2",
+            "text": "Sector de agricultura, ganadería, caza y servicios relacionados con las mismas",
+            "verdict": "unclear",
+            "evidence": "Sectores: Agricultura, ganadería, caza y servicios relacionados con las mismas",
+            "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/938034",
+            "note": "El perfil no menciona el sector del criterio; conviene revisarlo.",
+            "category": "sector"
+          },
+          {
+            "id": "c3",
+            "text": "Ámbito geográfico ES / España",
+            "verdict": "met",
+            "evidence": "Ámbito geográfico: ES / España",
+            "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/938034",
+            "note": "El perfil está en espana, como pide el criterio.",
+            "category": "location"
+          },
+          {
+            "id": "c4",
+            "text": "Ayudas para la promoción del dimensionamiento del sector cooperativo de explotación en común de la tierra",
+            "verdict": "unclear",
+            "evidence": "Bases reguladoras: Ayudas para la promoción del dimensionamiento del sector cooperativo de explotación en común de la tierra",
+            "source_url": "https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/938034",
+            "note": "El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.",
+            "category": "eligibility"
+          }
+        ],
+        "required_documents": [],
+        "included": true,
+        "is_mock": false,
+        "exclusion_reason": null,
+        "relaxed_filters": [
+          "sectores/beneficiarios"
+        ],
+        "low_confidence": true,
+        "extraction_status": "ok",
+        "extraction_error": null,
+        "requirements_notes": [
+          "Estado indicado como sin_plazo pero se indica un periodo de solicitud de cinco días hábiles",
+          "El texto del periodo de solicitud aparece truncado en 'convocatori'",
+          "Ámbito geográfico indicado como ES / España pese a organismo autonómico de La Rioja"
+        ]
+      }
+    ],
+    "excluded": [],
+    "excluded_details": [],
+    "excluded_direct_awards": [
+      {
+        "id": "bdns:928755",
+        "title": "Otorgamiento de subvención a la Cooperativa Agrícola del Prat de Llobregat para financiar su proyecto de economía social \"Gestión empresarial de la Cooperativa Agrícola del Prat 2026\"",
+        "reason": "Subvención nominativa o concesión directa a un beneficiario concreto; no es una convocatoria abierta."
+      },
+      {
+        "id": "bdns:936636",
+        "title": "Subvención directa instrumentalizada mediante convenio de colaboración entre el Ayuntamiento de Sant Antoni de Portmany y la COOPERATIVA AGRÍCOLA DE SANT ANTONI para el año 2026",
+        "reason": "Subvención nominativa o concesión directa a un beneficiario concreto; no es una convocatoria abierta."
+      },
+      {
+        "id": "bdns:935984",
+        "title": "Subvención Nominativa 2026, Ayuntamiento Málaga",
+        "reason": "Subvención nominativa o concesión directa a un beneficiario concreto; no es una convocatoria abierta."
+      },
+      {
+        "id": "bdns:943517",
+        "title": "Subvención a la Fundación ADItech para Organización concurso SCIENCEkaintza y dinamización I+D+i en el sector empresarial 2026",
+        "reason": "Subvención nominativa o concesión directa a un beneficiario concreto; no es una convocatoria abierta."
+      },
+      {
+        "id": "bdns:945695",
+        "title": "RESOLUCIÓN DE 30 DE NOVIEMBRE DE 2026, Subvenciones de Concurrencia no competitiva Línea CAPI Mant. dirigidas a municipios y entidades locales autónomas de Andalucía en situación de brecha digital entidades asociativas S.A.L. en zonas desfavorecidas",
+        "reason": "Subvención nominativa o concesión directa a un beneficiario concreto; no es una convocatoria abierta."
+      },
+      {
+        "id": "bdns:929763",
+        "title": "CONVENIO DE COLABORACIÓN ENTRE LA EXCMA. DIPUTACIÓN PROVINCIAL DE TERUEL Y LA CÁMARA OFICIAL DE COMERCIO,INDUSTRIA Y SERVICIOS DE TERUEL, PARA LA REALIZACIÓN DE ACCIONES DE PROMOCIÓN DEL SECTOR AGROALIMENTARIO DE TERUEL 2026.",
+        "reason": "Subvención nominativa o concesión directa a un beneficiario concreto; no es una convocatoria abierta."
+      }
+    ],
+    "relaxed_filters": [
+      "sectores/beneficiarios"
+    ],
+    "low_confidence": true,
+    "human_decisions": [
+      {
+        "checkpoint": "checkpoint_1",
+        "item_id": "bdns:935069",
+        "criterion_id": null,
+        "action": "confirm",
+        "new_value": null,
+        "rationale": "Auto-confirmación del CLI headless.",
+        "timestamp": "2026-12-14T11:09:41+00:00"
+      },
+      {
+        "checkpoint": "checkpoint_1",
+        "item_id": "bdns:945585",
+        "criterion_id": null,
+        "action": "confirm",
+        "new_value": null,
+        "rationale": "Auto-confirmación del CLI headless.",
+        "timestamp": "2026-12-14T11:09:41+00:00"
+      },
+      {
+        "checkpoint": "checkpoint_1",
+        "item_id": "bdns:938288",
+        "criterion_id": null,
+        "action": "confirm",
+        "new_value": null,
+        "rationale": "Auto-confirmación del CLI headless.",
+        "timestamp": "2026-12-14T11:09:41+00:00"
+      },
+      {
+        "checkpoint": "checkpoint_1",
+        "item_id": "bdns:937919",
+        "criterion_id": null,
+        "action": "confirm",
+        "new_value": null,
+        "rationale": "Auto-confirmación del CLI headless.",
+        "timestamp": "2026-12-14T11:09:41+00:00"
+      },
+      {
+        "checkpoint": "checkpoint_1",
+        "item_id": "bdns:942057",
+        "criterion_id": null,
+        "action": "confirm",
+        "new_value": null,
+        "rationale": "Auto-confirmación del CLI headless.",
+        "timestamp": "2026-12-14T11:09:41+00:00"
+      },
+      {
+        "checkpoint": "checkpoint_1",
+        "item_id": "bdns:938034",
+        "criterion_id": null,
+        "action": "confirm",
+        "new_value": null,
+        "rationale": "Auto-confirmación del CLI headless.",
+        "timestamp": "2026-12-14T11:09:41+00:00"
+      }
+    ],
+    "disclaimer": "This report was built from the public Funding Finder index. Eligibility verdicts compare extracted requirements with the profile; they are a reading aid, not an eligibility decision. Confirm them in the official call before applying.",
+    "data_mode": "rag",
+    "rag_status": "ok",
+    "extraction_status": "ok",
+    "matching_status": "ok",
+    "index_status": "ok",
+    "usage": {
+      "calls": 21,
+      "tokens": 73927,
+      "models": {
+        "openrouter/meta/muse-ember-1.1:free": 21
+      },
+      "cache_hits": 0
+    },
+    "rag_answer": null,
+    "markdown": "# Funding Finder - shortlist\n\nGenerated: 2026-12-14T11:09:41+00:00\n\n> **Real data.** Opportunities were retrieved from the Funding Finder index built from the published dataset. Eligibility comes from comparing the extracted requirements with the profile; confirm every verdict in the official call before applying.\n\n## Startup profile\n\n- **Description:** Cooperativa agricola ecologica que quiere instalar riego eficiente y trazabilidad digital de la produccion\n- **Sector:** agroalimentario\n- **Stage:** consolidada\n- **Location:** Andalucia, Espana\n- **Budget:** 90000 EUR\n\n## Summary\n\n6 de 6 incluidas; 0 excluidas por requisitos insuficientes.\n\nCriteria: 7 appear met, 20 unclear, 0 appear not met.\n\n## Data quality\n\n- **RAG:** ok\n- **Extraction:** ok\n- **Matching:** ok\n- **Index:** ok\n- **Concesiones directas excluidas:** 6\n\n> Sin coincidencias exactas de sector; se muestran las más cercanas.\n\n## Opportunities\n\n### Subvención de concesión directa a Cooperativas Agroalimentarias de España U. de COOP. para la realización de actividades de fomento y apoyo a los seguros agrarios en 2026\n\n- **Organisation:** ESTADO / MINISTERIO DE AGRICULTURA, PESCA Y ALIMENTACIÓN / ENTIDAD ESTATAL DE SEGUROS AGRARIOS - ENESA\n- **Deadline:** 09/10/2026 02/11/2026\n- **Amount:** 215500.0\n- **Last verified:** 2026-12-09\n- **Source:** https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/935069\n\n**Criteria**\n\n- ❓ **Unclear:** La subvención es de concesión directa a Cooperativas Agroalimentarias de España U. de COOP.\n  - Evidence: Subvención de concesión directa a Cooperativas Agroalimentarias de España U. de COOP. para la realización de actividades de fomento y apoyo a los seguros agrarios en 2026\n  - Reading: El criterio mezcla varios campos; revísalo en las bases.\n- ❓ **Unclear:** Los beneficiarios son personas jurídicas que no desarrollan actividad económica.\n  - Evidence: Beneficiarios: PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA\n  - Reading: El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.\n- ❓ **Unclear:** El sector es agricultura, ganadería, silvicultura y pesca.\n  - Evidence: Sectores: AGRICULTURA, GANADERÍA, SILVICULTURA Y PESCA\n  - Reading: El perfil no menciona el sector del criterio; conviene revisarlo.\n- ✅ **Appears to be met:** El ámbito geográfico es España.\n  - Evidence: Ámbito geográfico: ES / España\n  - Reading: El perfil está en espana, como pide el criterio.\n- ❓ **Unclear:** La finalidad es la realización de actividades de fomento y apoyo a los seguros agrarios en 2026.\n  - Evidence: para la realización de actividades de fomento y apoyo a los seguros agrarios en 2026\n  - Reading: El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.\n\n**Required documents**\n\n\n### RESOLUCIÓN SEMA POR LA QUE SE CONCEDE UNA SUBVENCIÓN A LA C.A. CANARIAS PREVISTA EN LPGE 2023, PRORROGADOS PARA 2026, PARA ABARATAR A LOS AGRICULTORES EL SOBRECOSTE DE LA DESALACIÓN Y DE LA EXTRACCIÓN DE AGUA DE POZOS Y DE GALERÍAS PARA EL RIEGO AGRICOLA\n\n- **Organisation:** ESTADO / MINISTERIO PARA LA TRANSICIÓN ECOLÓGICA Y EL RETO DEMOGRÁFICO / DIRECCIÓN GENERAL DEL AGUA\n- **Deadline:** 2026-12-31\n- **Amount:** 8000000.0\n- **Last verified:** 2026-12-09\n- **Source:** https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/945585\n\n**Criteria**\n\n- ❓ **Unclear:** Los beneficiarios son personas jurídicas que no desarrollan actividad económica\n  - Evidence: Beneficiarios: PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA\n  - Reading: El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.\n- ❓ **Unclear:** El sector es agricultura, ganadería, silvicultura y pesca\n  - Evidence: Sectores: AGRICULTURA, GANADERÍA, SILVICULTURA Y PESCA\n  - Reading: El perfil no menciona el sector del criterio; conviene revisarlo.\n- ✅ **Appears to be met:** El ámbito geográfico es ES / España\n  - Evidence: Ámbito geográfico: ES / España\n  - Reading: El perfil está en espana, como pide el criterio.\n- ❓ **Unclear:** La subvención se concede a la C.A. Canarias\n  - Evidence: SE CONCEDE UNA SUBVENCIÓN A LA C.A. CANARIAS\n  - Reading: El criterio mezcla varios campos; revísalo en las bases.\n- ❓ **Unclear:** La finalidad es abaratar a los agricultores el sobrecoste de la desalación y de la extracción de agua de pozos y de galerías para el riego agrícola\n  - Evidence: PARA ABARATAR A LOS AGRICULTORES EL SOBRECOSTE DE LA DESALACIÓN\n  - Reading: El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.\n\n**Required documents**\n\n\n### Resolución de la Conselleria de Agricultura, Agua, Ganadería y Pesca por la que se concede una subvención al Comité de Agricultura Ecológica de la Comunitat Valenciana para la mejora de sus estructuras de gestión y control en el ejercicio 2026\n\n- **Organisation:** AUTONOMICA / COMUNITAT VALENCIANA / SECRETARÍA AUTONÓMICA DE AGRICULTURA, AGUA, GANADERÍA Y PESCA\n- **Deadline:** sin_plazo\n- **Amount:** 100000.0\n- **Last verified:** 2026-12-09\n- **Source:** https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/938288\n\n**Criteria**\n\n- ❓ **Unclear:** La subvención se concede al Comité de Agricultura Ecológica de la Comunitat Valenciana\n  - Evidence: se concede una subvención al Comité de Agricultura Ecológica de la Comunitat Valenciana\n  - Reading: El perfil no menciona el sector del criterio; conviene revisarlo.\n- ❓ **Unclear:** Beneficiarios: PYME y personas físicas que desarrollan actividad económica\n  - Evidence: Beneficiarios: PYME Y PERSONAS FÍSICAS QUE DESARROLLAN ACTIVIDAD ECONÓMICA\n  - Reading: El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.\n- ✅ **Appears to be met:** Ámbito geográfico: ES / España\n  - Evidence: Ámbito geográfico: ES / España\n  - Reading: El perfil está en espana, como pide el criterio.\n- ❓ **Unclear:** Sector: Actividades administrativas y servicios auxiliares\n  - Evidence: Sectores: ACTIVIDADES ADMINISTRATIVAS Y SERVICIOS AUXILIARES\n  - Reading: El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.\n- ❓ **Unclear:** Tipo de concesión: directa - instrumental\n  - Evidence: Tipo: Concesión directa - instrumental\n  - Reading: El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.\n\n**Required documents**\n\n\n### Convenio entre la Generalitat, a través de la Conselleria de Agricultura, agua, Ganaderia y pesca y el IVIE para el desarrollo de metodologías, estudios y análisis de la cadena de valor en el sector agroalimentario.2026\n\n- **Organisation:** AUTONOMICA / COMUNITAT VALENCIANA / SECRETARÍA AUTONÓMICA DE AGRICULTURA, GANADERÍA Y PESCA\n- **Deadline:** SEGÚN CONVENIO\n- **Amount:** 100000.0\n- **Last verified:** 2026-12-09\n- **Source:** https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/937919\n\n**Criteria**\n\n- ❓ **Unclear:** Beneficiarios: personas jurídicas que no desarrollan actividad económica\n  - Evidence: Beneficiarios: PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA\n  - Reading: El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.\n- ❓ **Unclear:** Sector elegible: agricultura, ganadería, silvicultura y pesca\n  - Evidence: Sectores: AGRICULTURA, GANADERÍA, SILVICULTURA Y PESCA\n  - Reading: El perfil no menciona el sector del criterio; conviene revisarlo.\n- ✅ **Appears to be met:** Ámbito geográfico: ES / España\n  - Evidence: Ámbito geográfico: ES / España\n  - Reading: El perfil está en espana, como pide el criterio.\n- ❓ **Unclear:** Tipo de concesión: directa - instrumental\n  - Evidence: Tipo: Concesión directa - instrumental\n  - Reading: El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.\n\n**Required documents**\n\n\n### Convocatoria de subvenciones para proyectos de entidades que articulen el sector de la cultura digital\n\n- **Organisation:** AUTONOMICA / CATALUÑA / OFICINA DE SUPORT A LA INICIATIVA CULTURAL\n- **Deadline:** 2026-12-15\n- **Amount:** 300000.0\n- **Last verified:** 2026-12-09\n- **Source:** https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/942057\n\n**Criteria**\n\n- ❓ **Unclear:** Los beneficiarios son personas jurídicas que no desarrollan actividad económica\n  - Evidence: Beneficiarios: PERSONAS JURÍDICAS QUE NO DESARROLLAN ACTIVIDAD ECONÓMICA\n  - Reading: El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.\n- ✅ **Appears to be met:** Los proyectos deben ser de entidades que articulen el sector de la cultura digital\n  - Evidence: Convocatoria de subvenciones para proyectos de entidades que articulen el sector de la cultura digital\n  - Reading: El perfil menciona 'digital', que aparece en el criterio.\n- ❓ **Unclear:** El sector es actividades de creación artística y artes escénicas\n  - Evidence: Sectores: Actividades de creación artística y artes escénicas\n  - Reading: El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.\n- ✅ **Appears to be met:** El ámbito geográfico es ES / España\n  - Evidence: Ámbito geográfico: ES / España\n  - Reading: El perfil está en espana, como pide el criterio.\n\n**Required documents**\n\n\n### Ayuda cooperativas en comun\n\n- **Organisation:** AUTONOMICA / LA RIOJA / CONSEJERÍA DE AGRICULTURA, GANADERÍA, MUNDO RURAL Y MEDIO AMBIENTE\n- **Deadline:** Desde el día siguiente a la publicación del extracto de convocatoria cinco días hábiles siguientes a la publicación del extracto de la convocatori\n- **Amount:** 150000.0\n- **Last verified:** 2026-12-09\n- **Source:** https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/938034\n\n**Criteria**\n\n- ❓ **Unclear:** Ser PYME o persona física que desarrolla actividad económica\n  - Evidence: Beneficiarios: PYME Y PERSONAS FÍSICAS QUE DESARROLLAN ACTIVIDAD ECONÓMICA\n  - Reading: El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.\n- ❓ **Unclear:** Sector de agricultura, ganadería, caza y servicios relacionados con las mismas\n  - Evidence: Sectores: Agricultura, ganadería, caza y servicios relacionados con las mismas\n  - Reading: El perfil no menciona el sector del criterio; conviene revisarlo.\n- ✅ **Appears to be met:** Ámbito geográfico ES / España\n  - Evidence: Ámbito geográfico: ES / España\n  - Reading: El perfil está en espana, como pide el criterio.\n- ❓ **Unclear:** Ayudas para la promoción del dimensionamiento del sector cooperativo de explotación en común de la tierra\n  - Evidence: Bases reguladoras: Ayudas para la promoción del dimensionamiento del sector cooperativo de explotación en común de la tierra\n  - Reading: El perfil no contiene un dato explícito para este criterio; a confirmar con las bases.\n\n**Required documents**\n\n\n## Excluidas por concesión directa\n\nEstas convocatorias son subvenciones nominativas o concesiones directas a un beneficiario concreto, no convocatorias abiertas:\n\n- Otorgamiento de subvención a la Cooperativa Agrícola del Prat de Llobregat para financiar su proyecto de economía social \"Gestión empresarial de la Cooperativa Agrícola del Prat 2026\" (bdns:928755): Subvención nominativa o concesión directa a un beneficiario concreto; no es una convocatoria abierta.\n- Subvención directa instrumentalizada mediante convenio de colaboración entre el Ayuntamiento de Sant Antoni de Portmany y la COOPERATIVA AGRÍCOLA DE SANT ANTONI para el año 2026 (bdns:936636): Subvención nominativa o concesión directa a un beneficiario concreto; no es una convocatoria abierta.\n- Subvención Nominativa 2026, Ayuntamiento Málaga (bdns:935984): Subvención nominativa o concesión directa a un beneficiario concreto; no es una convocatoria abierta.\n- Subvención a la Fundación ADItech para Organización concurso SCIENCEkaintza y dinamización I+D+i en el sector empresarial 2026 (bdns:943517): Subvención nominativa o concesión directa a un beneficiario concreto; no es una convocatoria abierta.\n- RESOLUCIÓN DE 30 DE NOVIEMBRE DE 2026, Subvenciones de Concurrencia no competitiva Línea CAPI Mant. dirigidas a municipios y entidades locales autónomas de Andalucía en situación de brecha digital entidades asociativas S.A.L. en zonas desfavorecidas (bdns:945695): Subvención nominativa o concesión directa a un beneficiario concreto; no es una convocatoria abierta.\n- CONVENIO DE COLABORACIÓN ENTRE LA EXCMA. DIPUTACIÓN PROVINCIAL DE TERUEL Y LA CÁMARA OFICIAL DE COMERCIO,INDUSTRIA Y SERVICIOS DE TERUEL, PARA LA REALIZACIÓN DE ACCIONES DE PROMOCIÓN DEL SECTOR AGROALIMENTARIO DE TERUEL 2026. (bdns:929763): Subvención nominativa o concesión directa a un beneficiario concreto; no es una convocatoria abierta.\n\n## Human decisions\n\n| Action | Item | Rationale |\n|---|---|---|\n| confirm | bdns:935069 | Auto-confirmación del CLI headless. |\n| confirm | bdns:945585 | Auto-confirmación del CLI headless. |\n| confirm | bdns:938288 | Auto-confirmación del CLI headless. |\n| confirm | bdns:937919 | Auto-confirmación del CLI headless. |\n| confirm | bdns:942057 | Auto-confirmación del CLI headless. |\n| confirm | bdns:938034 | Auto-confirmación del CLI headless. |\n\n---\n\nThis report was built from the public Funding Finder index. Eligibility verdicts compare extracted requirements with the profile; they are a reading aid, not an eligibility decision. Confirm them in the official call before applying.\n",
+    "markdown_path": "data\\runs\\5f5fad05.md"
+  },
+  "usage": {
+    "calls": 21,
+    "tokens": 73927,
+    "models": {
+      "openrouter/meta/muse-ember-1.1:free": 21
+    },
+    "cache_hits": 0
+  },
+  "errors": [],
+  "data_mode": "rag",
+  "rag_status": "ok",
+  "rag_answer": null,
+  "rag_error": null,
+  "extraction_status": "ok",
+  "extraction_error": null,
+  "matching_status": "ok",
+  "matching_error": null,
+  "index_status": "ok",
+  "index_warnings": [],
+  "excluded_direct_awards": [
+    {
+      "id": "bdns:928755",
+      "title": "Otorgamiento de subvención a la Cooperativa Agrícola del Prat de Llobregat para financiar su proyecto de economía social \"Gestión empresarial de la Cooperativa Agrícola del Prat 2026\"",
+      "reason": "Subvención nominativa o concesión directa a un beneficiario concreto; no es una convocatoria abierta."
+    },
+    {
+      "id": "bdns:936636",
+      "title": "Subvención directa instrumentalizada mediante convenio de colaboración entre el Ayuntamiento de Sant Antoni de Portmany y la COOPERATIVA AGRÍCOLA DE SANT ANTONI para el año 2026",
+      "reason": "Subvención nominativa o concesión directa a un beneficiario concreto; no es una convocatoria abierta."
+    },
+    {
+      "id": "bdns:935984",
+      "title": "Subvención Nominativa 2026, Ayuntamiento Málaga",
+      "reason": "Subvención nominativa o concesión directa a un beneficiario concreto; no es una convocatoria abierta."
+    },
+    {
+      "id": "bdns:943517",
+      "title": "Subvención a la Fundación ADItech para Organización concurso SCIENCEkaintza y dinamización I+D+i en el sector empresarial 2026",
+      "reason": "Subvención nominativa o concesión directa a un beneficiario concreto; no es una convocatoria abierta."
+    },
+    {
+      "id": "bdns:945695",
+      "title": "RESOLUCIÓN DE 30 DE NOVIEMBRE DE 2026, Subvenciones de Concurrencia no competitiva Línea CAPI Mant. dirigidas a municipios y entidades locales autónomas de Andalucía en situación de brecha digital entidades asociativas S.A.L. en zonas desfavorecidas",
+      "reason": "Subvención nominativa o concesión directa a un beneficiario concreto; no es una convocatoria abierta."
+    },
+    {
+      "id": "bdns:929763",
+      "title": "CONVENIO DE COLABORACIÓN ENTRE LA EXCMA. DIPUTACIÓN PROVINCIAL DE TERUEL Y LA CÁMARA OFICIAL DE COMERCIO,INDUSTRIA Y SERVICIOS DE TERUEL, PARA LA REALIZACIÓN DE ACCIONES DE PROMOCIÓN DEL SECTOR AGROALIMENTARIO DE TERUEL 2026.",
+      "reason": "Subvención nominativa o concesión directa a un beneficiario concreto; no es una convocatoria abierta."
+    }
+  ],
+  "relaxed_filters": [
+    "sectores/beneficiarios"
+  ],
+  "include_direct_awards": null,
+  "strict_rag": true,
+  "created_at": "2026-12-14T11:04:32+00:00",
+  "updated_at": "2026-12-14T11:09:41+00:00"
+}
