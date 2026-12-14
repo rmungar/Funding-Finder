@@ -42,22 +42,39 @@ jobs:
 
       - run: pip install -r requirements.txt   # debe incluir dlt[duckdb], dbt-duckdb, python-dotenv
 
-      - name: Restaurar estado de la última ejecución correcta
+      - name: Restaurar estado de la última ejecución
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          run_id=$(gh run list --workflow bdns_weekly.yml --status success \
-                   --limit 1 --json databaseId -q '.[0].databaseId')
-          if [ -n "$run_id" ]; then
-            gh run download "$run_id" -n bdns-state -D . \
-              || echo "Sin estado previo, primera carga"
-          else
-            echo "Primera ejecución"
+          # upload-artifact guarda el fichero suelto como ``funding.duckdb`` en la
+          # raíz del artifact, así que se busca y se coloca en ``data/``.
+          # Se toma el último run que tenga artifact, aunque acabase en rojo, para
+          # no perder lo ingerido antes de un fallo de dbt.
+          # shortcut: no se valida la integridad del .duckdb restaurado; si un run
+          # muriese a mitad de escritura, habría que restaurar uno anterior a mano.
+          restored=0
+          for run_id in $(gh run list --workflow bdns_weekly.yml --limit 5 \
+                           --json databaseId -q '.[].databaseId'); do
+            tmp=$(mktemp -d)
+            if gh run download "$run_id" -n bdns-state -D "$tmp" 2>/dev/null; then
+              file=$(find "$tmp" -name funding.duckdb -print -quit)
+              if [ -n "$file" ]; then
+                mkdir -p data
+                mv "$file" data/funding.duckdb
+                echo "Estado restaurado del run $run_id"
+                restored=1
+                break
+              fi
+            fi
+          done
+          if [ "$restored" = "0" ]; then
+            echo "Sin estado previo, primera carga"
           fi
           # dlt recupera su estado desde _dlt_pipeline_state dentro del .duckdb
           rm -rf .dlt_pipelines
 
       - name: Ejecutar pipeline
+        id: ingest
         env:
           INITIAL_DATE: ${{ inputs.initial_date }}
           MAX_ITEMS: ${{ inputs.max_items }}
@@ -67,19 +84,26 @@ jobs:
           [ -n "$INITIAL_DATE" ] && args+=(--initial-date "$INITIAL_DATE")
           [ -n "$MAX_ITEMS" ] && args+=(--max-items "$MAX_ITEMS")
           [ "$SKIP_DBT" = "true" ] && args+=(--skip-dbt)
+          # El código de salida no tumba el paso: lo decide el veredicto final,
+          # porque una fuente caída no debe impedir publicar las demás.
+          set +e
           python run_weekly.py "${args[@]}"
+          code=$?
+          set -e
+          echo "code=$code" >> "$GITHUB_OUTPUT"
 
-      # Se guarda justo después del pipeline: si el export falla, el estado no se pierde
+      # Se guarda justo después del pipeline: si el export falla, el estado no se pierde.
+      # También en runs parciales o rojos: el ingestado se conserva igualmente.
       - name: Guardar estado
-        if: success()
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: bdns-state
           path: data/funding.duckdb
-          retention-days: 90
+          retention-days: 30      # 135 MB por ejecución; 90 días se saldría de la cuota
 
       - name: Exportar mart a Parquet
-        if: success() && inputs.skip_dbt != true
+        if: always() && (steps.ingest.outputs.code == '0' || steps.ingest.outputs.code == '3') && inputs.skip_dbt != true
         run: |
           mkdir -p export
           python - <<'PY'
@@ -93,7 +117,7 @@ jobs:
           PY
 
       - name: Publicar Parquet en Hugging Face
-        if: success() && inputs.skip_dbt != true
+        if: always() && (steps.ingest.outputs.code == '0' || steps.ingest.outputs.code == '3') && inputs.skip_dbt != true
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_REPO: ${{ secrets.HF_REPO }}
@@ -115,3 +139,23 @@ jobs:
             commit_message="Actualización semanal global",
           )
           PY
+
+      # Una fuente caída no es un fallo del workflow mientras haya un mart nuevo:
+      # se avisa con un warning y el reindexado del RAG sigue su curso.
+      - name: Veredicto
+        if: always()
+        env:
+          CODE: ${{ steps.ingest.outputs.code }}
+        run: |
+          if [ "$CODE" = "0" ]; then
+            echo "Ingesta completa"
+            exit 0
+          fi
+          if [ "$CODE" = "3" ]; then
+            failed=$(python -c "import json; print(', '.join(json.load(open('data/ingestion_runs/latest.json')).get('failed_sources') or []))")
+            echo "::warning::Ingesta parcial, fallaron: $failed. Se publican los datos del resto."
+            echo "| Ingesta parcial | Fuentes caídas: $failed |" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "::error::Ingesta no utilizable (run_weekly.py terminó con código ${CODE:-desconocido})"
+          exit 1

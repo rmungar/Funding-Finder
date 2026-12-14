@@ -86,8 +86,9 @@ Códigos de salida:
 | Código | Significado |
 |---:|---|
 | `0` | Todo correcto. |
-| `1` | Alguna fuente falló (las demás continúan). |
-| `2` | La ingesta terminó, pero dbt falló. |
+| `3` | Ingesta parcial: alguna fuente falló, pero el mart se construyó con las demás. |
+| `1` | No se pudo ingestar ninguna fuente. |
+| `2` | La ingesta terminó, pero dbt falló (o no llegó a ejecutarse). |
 
 `--max-items` se queda con los registros más recientes de cada fuente y sirve
 para validar el flujo sin esperar la carga completa. `--initial-date` solo

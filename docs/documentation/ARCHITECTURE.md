@@ -152,7 +152,9 @@ These are enforced in code, not only in prompts:
 
 - [`run_weekly.py`](../../run_weekly.py) orchestrates all sources, with per-source failure
   isolation and run logs. It is manual by design; the scheduled path is the GitHub
-  Actions workflow.
+  Actions workflow. A failed source does not stop the run: missing raw tables are
+  stubbed, dbt rebuilds the mart from the sources that did load, and the workflow
+  publishes it (green, with a warning) as long as the mart was built.
 - Source clients live in `src/extraction/`:
   - `BDNS_API.py` — Spanish BDNS/SNPSAP open-data API, with a rate limiter.
   - `EU_API.py` — EU Funding & Tenders API.

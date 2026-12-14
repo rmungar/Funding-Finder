@@ -8,7 +8,9 @@ Examples
   python run_weekly.py -v
 
 The run is manual by design (no scheduler yet).  A failed source does not stop
-the other sources; the exit code is 1 if any source failed, 2 if dbt failed.
+the other sources: the mart is built from the ones that did load.  Exit codes:
+0 all sources ok, 3 partial (some source failed but the mart was built), 1
+nothing was ingested, 2 dbt failed.
 Every run writes ``data/ingestion_runs/latest.json`` and a timestamped copy.
 """
 from __future__ import annotations
@@ -361,6 +363,20 @@ def quality_report() -> dict[str, Any]:
         con.close()
 
 
+def _exit_code(
+    ok_sources: list[str],
+    failed_sources: list[str],
+    dbt_status: str | None,
+    skip_dbt: bool,
+) -> int:
+    """0 = everything loaded, 3 = partial with a fresh mart, 1 = nothing, 2 = dbt."""
+    if not ok_sources:
+        return 1
+    if dbt_status == "failed" or (not skip_dbt and dbt_status != "ok"):
+        return 2
+    return 3 if failed_sources else 0
+
+
 def write_manifest(manifest: dict[str, Any]) -> Path:
     target_dir = config.ingestion_runs_dir()
     target_dir.mkdir(parents=True, exist_ok=True)
@@ -463,10 +479,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  calidad: {quality.get('reason') or quality.get('error') or 'sin mart canónico'}")
 
     if failed_sources:
-        return 1
-    if dbt_result.get("status") == "failed":
-        return 2
-    return 0
+        print(f"  Aviso: ingesta parcial, fallaron {', '.join(failed_sources)}")
+
+    return _exit_code(
+        ok_sources, failed_sources, dbt_result.get("status"), args.skip_dbt
+    )
 
 
 if __name__ == "__main__":
