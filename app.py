@@ -10,8 +10,8 @@ tabs use (``catalog.py``, ``i18n.py``, ``pipeline.py``, ``profile.py``,
 ``chat_rag.py``, ``common.py``) and ``requirements-space.txt`` renamed to
 ``requirements.txt``.
 
-Secrets: ``OPENROUTER_API_KEY`` (agent and chat). Optional: ``GH_TOKEN`` and
-``PIPELINE_PASSWORD`` for the Pipeline tab, ``INDEX_REPO``, ``RAG_LLM_MODEL``.
+Secrets: ``OPENROUTER_API_KEY`` (agent and chat). Optional: ``GH_TOKEN`` to
+enable public ingestion dispatch, ``INDEX_REPO`` and ``RAG_LLM_MODEL``.
 """
 
 from __future__ import annotations
@@ -80,7 +80,7 @@ def _gpu_slot():
 
 
 INDEX_REPO = os.environ.get("INDEX_REPO", "carlosfr05/funding_finder_index")
-MODEL = os.environ.get("MODEL", "openrouter/meta/muse-ember-1.1:free")
+MODEL = os.environ.get("MODEL", "openrouter/particle-ai/particle-1:free")
 
 COLLECTION = None  # set in main()
 CLIENT = None
@@ -293,23 +293,17 @@ def clear_file(lang):
     return (None, *_file_status(LANG[lang], None))
 
 
-# Pipeline tab: unchanged ----------------------------------------------------
+# Ingestion controls --------------------------------------------------------
 
 from datetime import datetime, timezone  # noqa: E402
 
 
-def _start(lang, password, limit, workflow):
+def _start(lang, workflow):
     t = LANG[lang]
     if not pipeline.available():
         return t["pipeline_off"]
-    if password != pipeline.password():
-        return t["pipeline_denied"]
-    inputs = {}
-    limit = (limit or "").strip()
-    if limit.isdigit() and int(limit) > 0:
-        inputs["max_items" if workflow == pipeline.INGEST else "limit"] = limit
     try:
-        pipeline.dispatch(workflow, inputs)
+        pipeline.dispatch(workflow, {})
         run = pipeline.last_run(workflow)
     except Exception as exc:
         return t["pipeline_error"].format(err=f"{type(exc).__name__}: {exc}")
@@ -326,38 +320,19 @@ def _fresh(stamp, seconds=120):
     return (datetime.now(timezone.utc) - created).total_seconds() < seconds
 
 
-def warn_ingest(lang):
-    """First click: show the cost, start nothing."""
-    return LANG[lang]["pipeline_warning"], gr.update(visible=True)
+def open_ingest():
+    """Open the confirmation panel; starting work always needs a second click."""
+    return gr.update(visible=True)
 
 
-def run_ingest(lang, password, limit):
-    message = _start(lang, password, limit, pipeline.INGEST)
-    return message, "", gr.update(visible=False)
+def run_ingest(lang):
+    message = _start(lang, pipeline.INGEST)
+    started = message.startswith(LANG[lang]["pipeline_started"])
+    return message, gr.update(visible=not started)
 
 
-def run_embed(lang, password, limit):
-    return _start(lang, password, limit, pipeline.EMBED)
-
-
-def pipeline_report(lang):
-    t = LANG[lang]
-    if not pipeline.available():
-        return t["pipeline_off"]
-    lines = []
-    for workflow, label in ((pipeline.INGEST, t["pipeline_ingest"]),
-                            (pipeline.EMBED, t["pipeline_embed"])):
-        try:
-            run = pipeline.last_run(workflow)
-        except Exception as exc:
-            lines.append(f"**{label}**: {t['pipeline_error'].format(err=type(exc).__name__)}")
-            continue
-        if not run:
-            lines.append(f"**{label}**: {t['pipeline_never']}")
-        else:
-            lines.append(f"**{label}**: {run['status']} / {run.get('conclusion') or '-'} · "
-                         f"[#{run['run_number']}]({run['html_url']})")
-    return "\n\n".join(lines)
+def cancel_ingest():
+    return gr.update(visible=False)
 
 
 # Interface ------------------------------------------------------------------
@@ -381,6 +356,39 @@ def build_ui():
                 container=False,
                 elem_classes=["ff-theme-toggle"],
             )
+            ingest_open_button = gr.Button(
+                LANG["en"]["pipeline_ingest"],
+                variant="primary",
+                elem_classes=["ff-ingest-open-button"],
+            )
+        with gr.Group(
+            visible=False,
+            elem_classes=["ff-pipeline-card"],
+        ) as ingest_panel:
+            ingest_title = gr.Markdown(
+                LANG["en"]["pipeline_ingest_title"],
+                elem_classes=["ff-pipeline-card-title"],
+            )
+            ingest_description = gr.Markdown(
+                LANG["en"]["pipeline_ingest_description"],
+                elem_classes=["ff-pipeline-card-description"],
+            )
+            ingest_warning = gr.Markdown(
+                LANG["en"]["pipeline_warning"],
+                elem_classes=["ff-pipeline-warning"],
+            )
+            with gr.Row(elem_classes=["ff-ingest-dialog-actions"]):
+                ingest_confirm_button = gr.Button(
+                    LANG["en"]["pipeline_confirm"],
+                    variant="primary",
+                    elem_classes=["ff-ingest-dialog-button"],
+                )
+                ingest_cancel_button = gr.Button(
+                    LANG["en"]["pipeline_cancel"],
+                    variant="secondary",
+                    elem_classes=["ff-ingest-dialog-button"],
+                )
+        ingest_status = gr.Markdown(elem_classes=["ff-pipeline-output"])
         with gr.Tabs(elem_classes=["ff-main-tabs"]):
             with gr.Tab("Search"):
                 title = gr.Markdown(LANG["en"]["title"])
@@ -603,99 +611,21 @@ def build_ui():
                     inputs=[lang, chat_file],
                     outputs=[chat_file_status, chat_file_remove],
                 )
-            with gr.Tab("Pipeline"):
-                pipeline_title = gr.Markdown(
-                    LANG["en"]["pipeline_title"],
-                    elem_classes=["ff-pipeline-title"],
-                )
-                pipeline_intro = gr.Markdown(
-                    LANG["en"]["pipeline_intro"],
-                    elem_classes=["ff-pipeline-intro"],
-                )
-                with gr.Group(elem_classes=["ff-pipeline-card"]):
-                    pipeline_settings_title = gr.Markdown(
-                        LANG["en"]["pipeline_settings_title"],
-                        elem_classes=["ff-pipeline-card-title"],
-                    )
-                    pipeline_settings_info = gr.Markdown(
-                        LANG["en"]["pipeline_settings_info"],
-                        elem_classes=["ff-pipeline-settings-info"],
-                    )
-                    with gr.Row(elem_classes=["ff-pipeline-settings-fields"]):
-                        pipeline_password = gr.Textbox(
-                            label=LANG["en"]["pipeline_password"], type="password")
-                        pipeline_limit = gr.Textbox(
-                            label=LANG["en"]["pipeline_limit"])
-
-                with gr.Column(elem_classes=["ff-pipeline-actions"]):
-                    with gr.Group(elem_classes=["ff-pipeline-card"]):
-                        pipeline_ingest_title = gr.Markdown(
-                            LANG["en"]["pipeline_ingest_title"],
-                            elem_classes=["ff-pipeline-card-title"],
-                        )
-                        pipeline_ingest_description = gr.Markdown(
-                            LANG["en"]["pipeline_ingest_description"],
-                            elem_classes=["ff-pipeline-card-description"],
-                        )
-                        ingest_button = gr.Button(
-                            LANG["en"]["pipeline_ingest"],
-                            variant="primary",
-                            elem_classes=["ff-pipeline-action-button"],
-                        )
-                        ingest_warning = gr.Markdown(
-                            visible=False,
-                            elem_classes=["ff-pipeline-warning"],
-                        )
-                        confirm_button = gr.Button(
-                            LANG["en"]["pipeline_confirm"],
-                            variant="primary",
-                            visible=False,
-                            elem_classes=["ff-pipeline-confirm"],
-                        )
-
-                    with gr.Group(elem_classes=["ff-pipeline-card"]):
-                        pipeline_embed_title = gr.Markdown(
-                            LANG["en"]["pipeline_embed_title"],
-                            elem_classes=["ff-pipeline-card-title"],
-                        )
-                        pipeline_embed_description = gr.Markdown(
-                            LANG["en"]["pipeline_embed_description"],
-                            elem_classes=["ff-pipeline-card-description"],
-                        )
-                        embed_button = gr.Button(
-                            LANG["en"]["pipeline_embed"],
-                            variant="secondary",
-                            elem_classes=["ff-pipeline-action-button"],
-                        )
-
-                with gr.Group(elem_classes=["ff-pipeline-card"]):
-                    with gr.Row(elem_classes=["ff-pipeline-status-row"]):
-                        pipeline_status_title = gr.Markdown(
-                            LANG["en"]["pipeline_status_title"],
-                            elem_classes=["ff-pipeline-card-title"],
-                            scale=4,
-                        )
-                        refresh_button = gr.Button(
-                            LANG["en"]["pipeline_refresh"],
-                            variant="secondary",
-                            scale=1,
-                            min_width=140,
-                        )
-                    pipeline_status_description = gr.Markdown(
-                        LANG["en"]["pipeline_status_description"],
-                        elem_classes=["ff-pipeline-status-description"],
-                    )
-                    pipeline_out = gr.Markdown(elem_classes=["ff-pipeline-output"])
-
-                ingest_button.click(warn_ingest, inputs=lang,
-                                    outputs=[ingest_warning, confirm_button])
-                confirm_button.click(run_ingest,
-                                     inputs=[lang, pipeline_password, pipeline_limit],
-                                     outputs=[pipeline_out, ingest_warning, confirm_button])
-                embed_button.click(run_embed,
-                                   inputs=[lang, pipeline_password, pipeline_limit],
-                                   outputs=pipeline_out)
-                refresh_button.click(pipeline_report, inputs=lang, outputs=pipeline_out)
+        ingest_open_button.click(
+            open_ingest,
+            inputs=None,
+            outputs=ingest_panel,
+        )
+        ingest_confirm_button.click(
+            run_ingest,
+            inputs=lang,
+            outputs=[ingest_status, ingest_panel],
+        )
+        ingest_cancel_button.click(
+            cancel_ingest,
+            inputs=None,
+            outputs=ingest_panel,
+        )
 
         footer = gr.Markdown(LANG["en"]["footer"], elem_classes=["ff-footer"])
 
@@ -737,6 +667,12 @@ def build_ui():
                     ],
                     value=theme,
                 ),
+                gr.update(value=t["pipeline_ingest"]),
+                gr.update(value=t["pipeline_ingest_title"]),
+                gr.update(value=t["pipeline_ingest_description"]),
+                gr.update(value=t["pipeline_warning"]),
+                gr.update(value=t["pipeline_confirm"]),
+                gr.update(value=t["pipeline_cancel"]),
                 gr.update(value=t["review_title"]),
                 gr.update(value=t["review_intro"]),
                 gr.update(label=t["review_opportunity"]),
@@ -764,7 +700,9 @@ def build_ui():
                      funding_type, stage, budget, limit, note, button, chat_title,
                      chat_intro, message, send, chat_clear, chat_doc_title,
                      chat_doc_subtitle, chat_doc_help, chat_file, chat_file_status,
-                     chat_file_remove, theme_mode, review_title, review_intro,
+                     chat_file_remove, theme_mode, ingest_open_button, ingest_title,
+                     ingest_description, ingest_warning, ingest_confirm_button,
+                     ingest_cancel_button, review_title, review_intro,
                      review_opportunity, review_action, review_rationale,
                      review_record_button, review_confirm_button, footer],
         )

@@ -84,9 +84,8 @@ LANG = {
         "pipeline_settings_title": "Run settings",
         "pipeline_settings_info": "These settings apply to both actions. Leave the record "
                                  "limit empty to process everything.",
-        "pipeline_password": "Pipeline password",
         "pipeline_limit": "Max records",
-        "pipeline_ingest_title": "Ingest and rebuild index",
+        "pipeline_ingest_title": "Find new Opportunities",
         "pipeline_ingest_description": "Fetch the latest funding calls. The search index is "
                                        "rebuilt automatically when ingestion finishes.",
         "pipeline_embed_title": "Rebuild embeddings",
@@ -94,7 +93,7 @@ LANG = {
                                       "fetching new calls.",
         "pipeline_status_title": "Workflow status",
         "pipeline_status_description": "Recent GitHub Actions runs for ingestion and embeddings.",
-        "pipeline_ingest": "Run ingestion",
+        "pipeline_ingest": "Find new Funding Opportunities",
         "pipeline_embed": "Run embeddings",
         "pipeline_refresh": "Refresh status",
         "pipeline_warning": "⚠️ Ingestion can take up to **3 hours**: BDNS is rate-limited to "
@@ -102,9 +101,8 @@ LANG = {
                             "adds about **45 minutes**. It runs on GitHub Actions and "
                             "continues if you close the page.",
         "pipeline_confirm": "Confirm ingestion",
-        "pipeline_denied": "Wrong password.",
-        "pipeline_off": "Pipelines are disabled: set `GH_TOKEN` and `PIPELINE_PASSWORD` "
-                        "in the Space secrets.",
+        "pipeline_cancel": "Cancel",
+        "pipeline_off": "Ingestion is disabled: set `GH_TOKEN` in the Space secrets.",
         "pipeline_error": "Could not start or read the workflow ({err}).",
         "pipeline_started": "Workflow started.",
         "pipeline_never": "never run",
@@ -200,9 +198,8 @@ LANG = {
         "pipeline_settings_title": "Paramètres d'exécution",
         "pipeline_settings_info": "Ces paramètres s'appliquent aux deux actions. Laissez la "
                                   "limite vide pour tout traiter.",
-        "pipeline_password": "Mot de passe du pipeline",
         "pipeline_limit": "Nombre max. d'enregistrements",
-        "pipeline_ingest_title": "Ingestion et reconstruction de l'index",
+        "pipeline_ingest_title": "Trouver de nouvelles opportunités",
         "pipeline_ingest_description": "Récupère les derniers appels de financement. L'index "
                                        "de recherche est reconstruit automatiquement à la fin "
                                        "de l'ingestion.",
@@ -212,7 +209,7 @@ LANG = {
         "pipeline_status_title": "État des workflows",
         "pipeline_status_description": "Exécutions récentes GitHub Actions pour l'ingestion "
                                        "et les embeddings.",
-        "pipeline_ingest": "Lancer l'ingestion",
+        "pipeline_ingest": "Découvrir de nouvelles opportunités de financement",
         "pipeline_embed": "Lancer les embeddings",
         "pipeline_refresh": "Actualiser le statut",
         "pipeline_warning": "⚠️ L'ingestion peut prendre jusqu'à **3 heures** : BDNS est "
@@ -220,9 +217,8 @@ LANG = {
                             "réindexation automatique ajoute environ **45 minutes**. Elle "
                             "tourne sur GitHub Actions et continue si vous fermez la page.",
         "pipeline_confirm": "Confirmer l'ingestion",
-        "pipeline_denied": "Mot de passe incorrect.",
-        "pipeline_off": "Pipelines désactivés : définissez `GH_TOKEN` et `PIPELINE_PASSWORD` "
-                        "dans les secrets du Space.",
+        "pipeline_cancel": "Annuler",
+        "pipeline_off": "L'ingestion est désactivée : définissez `GH_TOKEN` dans les secrets du Space.",
         "pipeline_error": "Impossible de lancer ou de lire le workflow ({err}).",
         "pipeline_started": "Workflow lancé.",
         "pipeline_never": "jamais exécuté",

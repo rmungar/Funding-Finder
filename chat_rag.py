@@ -82,12 +82,14 @@ CONTEXT:
 {context_block(pairs)}
 
 Rules:
+- You must answer in the same natural language as the applicant profile and question.
+- Do not answer in the language of the source data or the UI if it differs.
+- Detect the user's language from the complete question and profile text.
 - Recommend at most 4 opportunities, best fit first.
 - For each one give: name, funder, who is eligible, amount and deadline when present, and the URL.
 - Cite the context fragment number, e.g. [2].
 - If nothing fits, say so. Never invent a programme, an amount or a URL.
-- Tell the user to verify deadlines and eligibility with the official source.
-- Answer in {t["answer_in"]}."""
+- Tell the user to verify deadlines and eligibility with the official source."""
 
 
 def make_chat_prompt(lang, question, pairs):
@@ -101,11 +103,12 @@ CONTEXT:
 
 Rules:
 - Answer the question directly and cite fragments like [2].
+- Answer in the same natural language as QUESTION. Do not switch to the language
+  of the context or interface; if a question mixes languages, use its primary language.
 - Give names, funders, amounts, deadlines and URLs only when they appear in the context.
 - If a deadline is in the past, say the call is closed.
 - If the context does not answer the question, say so. Never invent a programme, an amount or a URL.
-- End with a reminder to verify deadlines and eligibility with the official source.
-- Answer in {t["answer_in"]}."""
+- End with a reminder to verify deadlines and eligibility with the official source."""
 
 
 def ask(client, model, lang, prompt):

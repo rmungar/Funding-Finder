@@ -5,6 +5,19 @@ from __future__ import annotations
 import pipeline
 
 
+def test_pipeline_availability_only_requires_github_token(monkeypatch):
+    monkeypatch.setenv("GH_TOKEN", "token")
+    monkeypatch.delenv("PIPELINE_PASSWORD", raising=False)
+
+    assert pipeline.available()
+
+
+def test_pipeline_is_unavailable_without_github_token(monkeypatch):
+    monkeypatch.delenv("GH_TOKEN", raising=False)
+
+    assert not pipeline.available()
+
+
 class Response:
     def __init__(self, status_code=204, payload=None):
         self.status_code = status_code

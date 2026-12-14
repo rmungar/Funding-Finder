@@ -57,11 +57,43 @@ body.dark.ff-theme-dark {
     color: var(--body-text-color);
 }
 .ff-top-controls {
+    position: relative;
     align-items: center;
     justify-content: center !important;
     flex-wrap: wrap !important;
-    gap: 10px 16px;
+    gap: 10px 8px;
     margin-top: 44px !important;
+}
+.ff-ingest-open-button {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    position: absolute !important;
+    top: 50%;
+    right: 11%;
+}
+.ff-ingest-open-button button {
+    width: auto !important;
+    min-height: 34px;
+    padding: 6px 12px !important;
+    border-radius: 8px;
+    font-size: .82rem;
+    white-space: nowrap;
+}
+.ff-ingest-dialog-actions {
+    align-items: center;
+    justify-content: flex-start;
+    gap: 12px;
+}
+.ff-ingest-dialog-button {
+    flex: 0 0 auto !important;
+    width: auto !important;
+}
+.ff-ingest-dialog-button button {
+    width: auto !important;
+    min-height: 34px;
+    padding: 6px 12px !important;
+    border-radius: 8px;
+    font-size: .82rem;
 }
 .ff-main-tabs .tabitem > .column {
     box-sizing: border-box;
@@ -424,13 +456,25 @@ div.gr-group.ff-review-panel .styler {
     border-top: 1px solid var(--border-color-primary, #c5d7f0);
     padding-top: 12px;
 }
+.ff-footer {
+    width: 100%;
+    max-width: 900px;
+    margin: 24px auto 0 !important;
+    text-align: center;
+}
 .ff-footer p {
     margin: 0;
     font-size: .78rem;
     line-height: 1.5;
     color: var(--body-text-color-subdued, #5d7493);
+    text-align: center;
 }
 @media (max-width: 640px) {
+    .ff-ingest-open-button {
+        position: static !important;
+        transform: none;
+        margin: 0 auto !important;
+    }
     div.gr-group.ff-review-panel {
         padding: 16px;
     }

@@ -84,3 +84,22 @@ def test_no_model_returns_extractive_without_calling_the_provider(
 
     assert answer.startswith("No hay un modelo de generación configurado")
     assert model is None
+
+
+def test_no_model_extractive_answer_matches_question_language(monkeypatch, sample_hits):
+    monkeypatch.setattr(
+        litellm,
+        "completion",
+        lambda **_kwargs: pytest.fail("litellm must not be called"),
+    )
+
+    answer, model, _ = generator.generate(
+        "What grants are available for tourism companies?",
+        sample_hits,
+        model="",
+    )
+
+    assert answer.startswith("No generation model is configured")
+    assert "- Deadline:" in answer
+    assert "- Plazo:" not in answer
+    assert model is None

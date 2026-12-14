@@ -10,6 +10,8 @@ makes the index testable without API keys.
 from __future__ import annotations
 
 import logging
+import re
+import unicodedata
 from datetime import date
 from typing import Any, Sequence
 
@@ -18,6 +20,86 @@ from .prompts import EXTRACTIVE_HEADER, SYSTEM_PROMPT
 from .schema import SearchHit
 
 log = logging.getLogger("rag.generator")
+
+
+_LANGUAGE_WORDS = {
+    "es": {
+        "como", "cuando", "donde", "cuanto", "cuáles", "cuales", "ayudas",
+        "subvenciones", "convocatorias", "puedo", "para", "sobre", "empresa",
+    },
+    "fr": {
+        "bonjour", "comment", "quand", "où", "combien", "quelles", "aides",
+        "subventions", "appels", "entreprise", "pour", "quoi",
+    },
+    "en": {
+        "hello", "how", "when", "where", "which", "what", "grants",
+        "funding", "calls", "can", "for", "company", "about",
+    },
+    "de": {
+        "wie", "wann", "wo", "welche", "was", "förderung", "subventionen",
+        "ausschreibungen", "unternehmen", "für",
+    },
+    "it": {
+        "come", "quando", "dove", "quale", "quali", "quante", "sovvenzioni",
+        "bandi", "azienda", "per",
+    },
+    "pt": {
+        "como", "quando", "onde", "quais", "quanto", "subsídios", "subvenções",
+        "concursos", "empresa", "para",
+    },
+}
+
+
+def detect_language(question: str) -> str:
+    """Best-effort language detection for deterministic responses."""
+    text = unicodedata.normalize("NFKC", question or "").casefold()
+    words = set(re.findall(r"[^\W\d_]+", text, flags=re.UNICODE))
+    scores = {
+        code: len(words & vocabulary)
+        for code, vocabulary in _LANGUAGE_WORDS.items()
+    }
+    best = max(scores, key=scores.get)
+    if scores[best] == 0:
+        if re.search(r"[а-я]", text):
+            return "ru"
+        if re.search(r"[一-龯]", text):
+            return "zh"
+        if re.search(r"[ぁ-ゖァ-ヿ]", text):
+            return "ja"
+        if re.search(r"[가-힣]", text):
+            return "ko"
+        return "en"
+    return best
+
+
+def _no_answer_text(language: str) -> str:
+    return {
+        "es": "No encuentro la respuesta en las convocatorias indexadas.",
+        "fr": "Je ne trouve pas la réponse dans les appels indexés.",
+        "de": "Ich finde die Antwort nicht in den indexierten Förderaufrufen.",
+        "it": "Non trovo la risposta nei bandi indicizzati.",
+        "pt": "Não encontro a resposta nos concursos indexados.",
+    }.get(language, "I cannot find the answer in the indexed funding calls.")
+
+
+def _extractive_header(language: str) -> str:
+    return {
+        "es": "No hay un modelo de generación configurado, así que devuelvo las convocatorias más relevantes recuperadas del índice:",
+        "fr": "Aucun modèle de génération n’est configuré ; voici les appels les plus pertinents récupérés dans l’index:",
+        "de": "Es ist kein Generierungsmodell konfiguriert; daher liste ich die relevantesten Aufrufe aus dem Index:",
+        "it": "Non è configurato alcun modello di generazione; quindi elenco i bandi più pertinenti recuperati dall'indice:",
+        "pt": "Nenhum modelo de geração está configurado; portanto, listo os concursos mais relevantes recuperados do índice:",
+    }.get(language, "No generation model is configured, so I am listing the most relevant calls retrieved from the index:")
+
+
+def _field_labels(language: str) -> tuple[str, str, str, str]:
+    return {
+        "es": ("Plazo", "Importe", "Sectores", "Extracto"),
+        "fr": ("Date limite", "Montant", "Secteurs", "Extrait"),
+        "de": ("Frist", "Betrag", "Bereiche", "Auszug"),
+        "it": ("Scadenza", "Importo", "Settori", "Estratto"),
+        "pt": ("Prazo", "Montante", "Setores", "Excerto"),
+    }.get(language, ("Deadline", "Amount", "Sectors", "Excerpt"))
 
 
 class GenerationError(RuntimeError):
@@ -79,10 +161,11 @@ def generate(
     # ``RAG_ANSWER_MODEL`` is the stage-specific override; it falls back to
     # ``RAG_LLM_MODEL`` and an explicit empty value disables generation.
     model = model if model is not None else config.answer_model()
+    language = detect_language(question)
     if not model:
-        return _extractive_answer(hits), None, {}
+        return _extractive_answer(hits, language=language), None, {}
     if not hits:
-        return "No encuentro la respuesta en las convocatorias indexadas.", model, {}
+        return _no_answer_text(language), model, {}
 
     context = build_context(hits)
     today = date.today().isoformat()
@@ -127,7 +210,13 @@ def generate(
             )
             return (
                 _extractive_answer(
-                    hits, header=RATE_LIMIT_HEADER.format(model=model)
+                    hits,
+                    language=language,
+                    header=(
+                        RATE_LIMIT_HEADER.format(model=model)
+                        if language == "es"
+                        else f"The configured model ({model}) was rate limited (429). The retrieved calls are shown below."
+                    ),
                 ),
                 None,
                 {},
@@ -135,7 +224,13 @@ def generate(
         log.warning("LLM call failed (%s): %s; using the extractive answer", model, exc)
         return (
             _extractive_answer(
-                hits, header=GENERATION_ERROR_HEADER.format(model=model)
+                hits,
+                language=language,
+                header=(
+                    GENERATION_ERROR_HEADER.format(model=model)
+                    if language == "es"
+                    else f"The configured model ({model}) did not return a usable answer. The retrieved calls are shown below."
+                ),
             ),
             None,
             {},
@@ -149,7 +244,13 @@ def generate(
         log.warning("LLM %s returned an empty answer; using the extractive answer", model)
         return (
             _extractive_answer(
-                hits, header=GENERATION_ERROR_HEADER.format(model=model)
+                hits,
+                language=language,
+                header=(
+                    GENERATION_ERROR_HEADER.format(model=model)
+                    if language == "es"
+                    else f"The configured model ({model}) did not return a usable answer. The retrieved calls are shown below."
+                ),
             ),
             None,
             {},
@@ -166,34 +267,48 @@ def generate(
 
 
 def _extractive_answer(
-    hits: Sequence[SearchHit], *, header: str = EXTRACTIVE_HEADER
+    hits: Sequence[SearchHit],
+    *,
+    language: str = "es",
+    header: str | None = None,
 ) -> str:
     """Grounded fallback: list the best calls with their metadata."""
     if not hits:
-        return "No encuentro la respuesta en las convocatorias indexadas."
+        return _no_answer_text(language)
+
+    if header is None:
+        header = _extractive_header(language)
 
     lines = [header, ""]
+    deadline_label, amount_label, sectors_label, excerpt_label = _field_labels(language)
     for number, hit in enumerate(hits, start=1):
         meta = hit.metadata
         title = meta.get("title") or hit.id
         organization = meta.get("organization") or "organismo no indicado"
         lines.append(f"**{number}. {title}** — {organization}")
         if meta.get("deadline"):
-            lines.append(f"- Plazo: {meta['deadline']}")
+            lines.append(f"- {deadline_label}: {meta['deadline']}")
         if meta.get("amount_text"):
             amount = " ".join(
                 str(part)
                 for part in (meta.get("amount_text"), meta.get("currency"))
                 if part
             )
-            lines.append(f"- Importe: {amount}")
+            lines.append(f"- {amount_label}: {amount}")
         if meta.get("sectors"):
-            lines.append(f"- Sectores: {meta['sectors']}")
+            lines.append(f"- {sectors_label}: {meta['sectors']}")
         if meta.get("url"):
-            lines.append(f"- Enlace: {meta['url']}")
+            link_label = {
+                "es": "Enlace",
+                "fr": "Lien",
+                "de": "Link",
+                "it": "Link",
+                "pt": "Link",
+            }.get(language, "URL")
+            lines.append(f"- {link_label}: {meta['url']}")
         excerpt = " ".join(hit.text.split())
         if len(excerpt) > 400:
             excerpt = excerpt[:397].rstrip() + "..."
-        lines.append(f"- Extracto: {excerpt}")
+        lines.append(f"- {excerpt_label}: {excerpt}")
         lines.append("")
     return "\n".join(lines).strip()

@@ -5,9 +5,9 @@ publish their output to Hugging Face.  Triggering them from here keeps the
 Space small (no dlt, dbt or duckdb) and survives a Space restart, which would
 otherwise throw away a locally built index.
 
-Secrets expected in the Space: ``GH_TOKEN`` (Actions: write on the repo) and
-``PIPELINE_PASSWORD`` (so visitors cannot burn the quota).  Without both, the
-tab reports itself as disabled.
+The Space needs ``GH_TOKEN`` with Actions write access to enable ingestion.
+The public UI displays a confirmation warning but does not restrict who can
+start the workflow.
 """
 
 import os
@@ -29,12 +29,8 @@ def _token() -> str:
     return os.environ.get("GH_TOKEN", "")
 
 
-def password() -> str:
-    return os.environ.get("PIPELINE_PASSWORD", "")
-
-
 def available() -> bool:
-    return bool(_token() and password())
+    return bool(_token())
 
 
 def _headers() -> dict:
