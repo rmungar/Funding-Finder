@@ -58,6 +58,27 @@ from chat_rag import ask, make_chat_prompt, retrieve  # noqa: E402
 from ui import agent_view as view  # noqa: E402
 from ui.styles import CSS  # noqa: E402
 
+try:
+    import spaces
+except ImportError:  # local run without the ZeroGPU runtime
+    class _NoGPU:
+        @staticmethod
+        def GPU(*args, **kwargs):
+            if len(args) == 1 and callable(args[0]):
+                return args[0]          # used as @spaces.GPU
+            return lambda fn: fn        # used as @spaces.GPU(...)
+
+    spaces = _NoGPU()
+
+
+# The Space runs on ZeroGPU, which expects a decorated function. The work is
+# remote (OpenRouter) and Chroma runs on CPU, so the slot stays empty on purpose.
+@spaces.GPU
+def _gpu_slot():
+    """Keeps the decorator the platform expects without holding a GPU."""
+    return None
+
+
 INDEX_REPO = os.environ.get("INDEX_REPO", "carlosfr05/funding_finder_index")
 MODEL = os.environ.get("MODEL", "openrouter/meta/muse-ember-1.1:free")
 
@@ -361,7 +382,7 @@ def build_ui():
                 elem_classes=["ff-theme-toggle"],
             )
         with gr.Tabs(elem_classes=["ff-main-tabs"]):
-            with gr.Tab("Search · Búsqueda"):
+            with gr.Tab("Search"):
                 title = gr.Markdown(LANG["en"]["title"])
                 subtitle = gr.Markdown(LANG["en"]["subtitle"])
                 with gr.Row():
@@ -582,7 +603,7 @@ def build_ui():
                     inputs=[lang, chat_file],
                     outputs=[chat_file_status, chat_file_remove],
                 )
-            with gr.Tab("Pipeline", visible=False):
+            with gr.Tab("Pipeline"):
                 pipeline_title = gr.Markdown(
                     LANG["en"]["pipeline_title"],
                     elem_classes=["ff-pipeline-title"],
@@ -676,6 +697,8 @@ def build_ui():
                                    outputs=pipeline_out)
                 refresh_button.click(pipeline_report, inputs=lang, outputs=pipeline_out)
 
+        footer = gr.Markdown(LANG["en"]["footer"], elem_classes=["ff-footer"])
+
         def translate(code, file=None, theme="dark"):
             t = LANG[code]
             status, remove = _file_status(t, file)
@@ -731,6 +754,7 @@ def build_ui():
                 ),
                 gr.update(value=t["review_record"]),
                 gr.update(value=t["review_confirm"]),
+                gr.update(value=t["footer"]),
             )
 
         lang.change(
@@ -742,7 +766,7 @@ def build_ui():
                      chat_doc_subtitle, chat_doc_help, chat_file, chat_file_status,
                      chat_file_remove, theme_mode, review_title, review_intro,
                      review_opportunity, review_action, review_rationale,
-                     review_record_button, review_confirm_button],
+                     review_record_button, review_confirm_button, footer],
         )
         theme_mode.change(
             fn=None,
@@ -773,6 +797,9 @@ def build_ui():
     return demo
 
 
+demo = build_ui()  # module-level name the Space hot-reloader looks for
+
+
 def main():
     global COLLECTION, CLIENT
     from common import COLLECTION_NAME, embedding_function  # Space repo only
@@ -784,7 +811,7 @@ def main():
     )
     COLLECTION = load_index(os.environ.get("COLLECTION", COLLECTION_NAME),
                             embedding_function)
-    build_ui().launch()
+    demo.launch()
 
 
 if __name__ == "__main__":

@@ -108,6 +108,11 @@ LANG = {
         "pipeline_error": "Could not start or read the workflow ({err}).",
         "pipeline_started": "Workflow started.",
         "pipeline_never": "never run",
+        "footer": "**Free demo** · The models behind the answers are free, so the daily "
+                  "quota can run out: queries may be slow or fail until it resets. New "
+                  "funding data is ingested and the index rebuilt automatically every "
+                  "Monday morning, so a call published after the last run can take a few "
+                  "hours to show up.",
     },
     "fr": {
         "title": "## Funding Finder",
@@ -221,6 +226,12 @@ LANG = {
         "pipeline_error": "Impossible de lancer ou de lire le workflow ({err}).",
         "pipeline_started": "Workflow lancé.",
         "pipeline_never": "jamais exécuté",
+        "footer": "**Démo gratuite** · Les modèles qui répondent sont gratuits : le quota "
+                  "quotidien peut s'épuiser, les requêtes peuvent être lentes ou échouer "
+                  "jusqu'à sa réinitialisation. Les nouvelles données de financement sont "
+                  "ingérées et l'index reconstruit automatiquement chaque lundi matin : un "
+                  "appel publié après la dernière exécution peut mettre quelques heures à "
+                  "apparaître.",
     },
 }
 

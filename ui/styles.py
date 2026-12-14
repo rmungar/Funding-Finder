@@ -424,6 +424,12 @@ div.gr-group.ff-review-panel .styler {
     border-top: 1px solid var(--border-color-primary, #c5d7f0);
     padding-top: 12px;
 }
+.ff-footer p {
+    margin: 0;
+    font-size: .78rem;
+    line-height: 1.5;
+    color: var(--body-text-color-subdued, #5d7493);
+}
 @media (max-width: 640px) {
     div.gr-group.ff-review-panel {
         padding: 16px;
