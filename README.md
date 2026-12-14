@@ -200,11 +200,14 @@ published dataset and answer with a configurable LLM.
 Requirements: Python 3.11 or newer (the RAG layer was validated on 3.14).
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-# then create .env with OPENROUTER_API_KEY (see "Environment variables")
+python scripts/setup.py
 ```
+
+The script creates `.venv`, installs the requirements and copies `.env.example`
+to `.env` without overwriting an existing file. Add your `OPENROUTER_API_KEY` to
+`.env` before running the app. See
+[`docs/documentation/SETUP.md`](docs/documentation/SETUP.md) for Windows,
+macOS/Linux and CLI instructions.
 
 This iteration ships the headless pipeline: the run pauses at the human
 checkpoint, human decisions are submitted programmatically, and the final
@@ -366,8 +369,8 @@ requirements.txt
 
 ### Environment variables
 
-Create `.env` yourself (it is ignored by git). The default free setup only
-needs these values:
+The setup script creates `.env` from `.env.example`; edit it locally (it is
+ignored by git). The default free setup only needs these values:
 
 ```dotenv
 OPENROUTER_API_KEY=sk-or-v1-...

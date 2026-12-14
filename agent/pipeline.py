@@ -51,9 +51,7 @@ MOCK_NOTICE = (
 )
 
 RAG_NOTICE = (
-    "**Real data.** Opportunities were retrieved from the Funding Finder index "
-    "built from the published dataset. Eligibility comes from comparing the "
-    "extracted requirements with the profile; confirm every verdict in the "
+    "**Real opportunities.** Confirm current dates and eligibility in each "
     "official call before applying."
 )
 
@@ -510,22 +508,8 @@ def draft_step(state: RunState) -> RunState:
         ),
     }
     state.output["data_mode"] = state.data_mode
-    state.output["rag_status"] = state.rag_status
-    state.output["extraction_status"] = state.extraction_status
-    state.output["matching_status"] = state.matching_status
-    state.output["index_status"] = state.index_status
-    if state.index_warnings:
-        state.output["index_warnings"] = list(state.index_warnings)
-    if state.usage.calls:
-        state.output["usage"] = state.usage.model_dump(mode="json")
     if state.data_mode == "rag":
         state.output["rag_answer"] = state.rag_answer
-        state.output["disclaimer"] = (
-            "This report was built from the public Funding Finder index. "
-            "Eligibility verdicts compare extracted requirements with the "
-            "profile; they are a reading aid, not an eligibility decision. "
-            "Confirm them in the official call before applying."
-        )
     logger.info("Drafted shortlist with %s opportunities", len(included))
     return state
 
@@ -577,25 +561,14 @@ def _render_markdown(state: RunState) -> str:
     ]
 
     if output.get("data_mode") == "rag":
-        lines.extend(
-            [
-                "## Data quality",
-                "",
-                f"- **RAG:** {output.get('rag_status', 'unknown')}",
-                f"- **Extraction:** {output.get('extraction_status', 'unknown')}",
-                f"- **Matching:** {output.get('matching_status', 'unknown')}",
-                f"- **Index:** {output.get('index_status', 'unknown')}",
-                (
-                    "- **Concesiones directas excluidas:** "
-                    f"{len(output.get('excluded_direct_awards', []))}"
-                ),
-                "",
-            ]
-        )
-        for warning in output.get("index_warnings", []):
-            lines.append(f"> Index warning: {warning}")
-        if output.get("index_warnings"):
-            lines.append("")
+        excluded_awards = len(output.get("excluded_direct_awards", []))
+        if excluded_awards:
+            lines.extend(
+                [
+                    f"- **Concesiones directas excluidas:** {excluded_awards}",
+                    "",
+                ]
+            )
         if "sectores/beneficiarios" in output.get("relaxed_filters", []):
             lines.append(
                 "> Sin coincidencias exactas de sector; se muestran las más cercanas."
@@ -603,7 +576,7 @@ def _render_markdown(state: RunState) -> str:
             lines.append("")
 
     if output.get("rag_answer"):
-        lines.extend(["## Respuesta RAG", "", output["rag_answer"], ""])
+        lines.extend(["## Additional guidance", "", output["rag_answer"], ""])
 
     lines.extend(["## Opportunities", ""])
 

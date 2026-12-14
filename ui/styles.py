@@ -75,14 +75,27 @@ body.dark.ff-theme-dark {
     width: auto !important;
     min-height: 34px;
     padding: 6px 12px !important;
-    border-radius: 8px;
+    border-radius: 8px !important;
     font-size: .82rem;
     white-space: nowrap;
 }
+div.gr-group.ff-pipeline-card {
+    box-sizing: border-box;
+    width: calc(100% - 36px) !important;
+    max-width: 760px !important;
+    margin: 16px auto 0 !important;
+    padding: 4px 16px 16px !important;
+    border-radius: 12px;
+}
+.ff-pipeline-card-title h2 {
+    margin-top: 0;
+}
 .ff-ingest-dialog-actions {
     align-items: center;
-    justify-content: flex-start;
-    gap: 12px;
+    justify-content: flex-end;
+    gap: 20px;
+    flex-wrap: wrap;
+    margin-top: 16px;
 }
 .ff-ingest-dialog-button {
     flex: 0 0 auto !important;
@@ -92,8 +105,13 @@ body.dark.ff-theme-dark {
     width: auto !important;
     min-height: 34px;
     padding: 6px 12px !important;
-    border-radius: 8px;
+    border-radius: 12px !important;
     font-size: .82rem;
+}
+.ff-ingest-dialog-actions button,
+.ff-ingest-dialog-actions [role="button"] {
+    border-radius: 8px !important;
+    margin-left: 16px;
 }
 .ff-main-tabs .tabitem > .column {
     box-sizing: border-box;
@@ -469,11 +487,29 @@ div.gr-group.ff-review-panel .styler {
     color: var(--body-text-color-subdued, #5d7493);
     text-align: center;
 }
-@media (max-width: 640px) {
+@media (max-width: 800px) {
     .ff-ingest-open-button {
         position: static !important;
         transform: none;
         margin: 0 auto !important;
+    }
+}
+@media (max-width: 640px) {
+    div.gr-group.ff-pipeline-card {
+        width: calc(100% - 24px) !important;
+        margin-top: 12px !important;
+        padding: 4px 12px 12px !important;
+    }
+    .ff-ingest-dialog-actions {
+        justify-content: flex-end;
+        gap: 16px;
+    }
+    .ff-ingest-dialog-button {
+        flex: 0 1 auto !important;
+    }
+    .ff-ingest-dialog-actions button,
+    .ff-ingest-dialog-actions [role="button"] {
+        width: auto !important;
     }
     div.gr-group.ff-review-panel {
         padding: 16px;

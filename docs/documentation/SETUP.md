@@ -18,39 +18,30 @@
 No GPU is required for the default remote-embedding setup. A local embedding backend is
 optional but downloads the open-weight `Qwen/Qwen3-Embedding-0.6B` model.
 
-## 2. Clone and create a virtual environment
+## 2. Clone the repository and run setup
 
 ```powershell
 # Windows PowerShell
 git clone https://github.com/rmungar/Funding-Finder.git
 cd Funding-Finder
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
+python scripts/setup.py
 ```
 
 ```bash
 # macOS / Linux
 git clone https://github.com/rmungar/Funding-Finder.git
 cd Funding-Finder
-python -m venv .venv
-source .venv/bin/activate
+python3 scripts/setup.py
 ```
 
-## 3. Install dependencies
+The script creates `.venv`, installs `requirements.txt`, and copies
+`.env.example` to `.env` only if `.env` does not already exist. It never replaces
+an existing virtual environment or credentials file.
 
-The full dependency set includes ingestion (`dlt`, `dbt-duckdb`), RAG
-(`chromadb`, `sentence-transformers`, `torch`) and tests. It is large.
+## 3. Configure the API key
 
-```bash
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-```
-
-## 4. Configure environment variables
-
-Create a local `.env` file in the repository root. `.env` is already listed in
-`.gitignore`; never commit it and never paste its contents into docs, issues or the
-demo video.
+Edit `.env` in the repository root and add your OpenRouter key. `.env` is listed
+in `.gitignore`; never commit it or paste its contents into docs, issues or screenshots.
 
 Minimal example (replace the placeholder with your own key):
 
@@ -63,6 +54,10 @@ RAG_LLM_MODEL=openrouter/meta/muse-ember-1.1:free
 RAG_LLM_FALLBACK_MODEL=openrouter/nvidia/nemotron-3.5-super-vl:free
 RAG_LLM_MAX_TOKENS=3000
 ```
+
+The full dependency set includes ingestion (`dlt`, `dbt-duckdb`), RAG
+(`chromadb`, `sentence-transformers`, `torch`) and tests, so installation can
+take a while.
 
 Useful switches:
 
@@ -79,6 +74,28 @@ Every `RAG_*` variable, its default and the ingestion settings are listed in
 
 > **Do not** put real keys in `README.md`, `docs/`, shell history, or screenshots. The
 > root README uses a placeholder such as `sk-or-v1-...`; that is not a secret.
+
+Activate the virtual environment before running commands:
+
+```powershell
+# Windows PowerShell
+.\.venv\Scripts\Activate.ps1
+```
+
+```bash
+# macOS / Linux
+source .venv/bin/activate
+```
+
+## 4. Run the Gradio app
+
+```bash
+python app.py
+```
+
+Open the local URL printed by Gradio. The first run downloads the published
+search index. Remote embeddings and chat use the OpenRouter key from `.env`;
+the free models have daily request limits.
 
 ## 5. Run the headless pipeline (recommended first check)
 

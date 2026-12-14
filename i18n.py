@@ -96,11 +96,10 @@ LANG = {
         "pipeline_ingest": "Find new Funding Opportunities",
         "pipeline_embed": "Run embeddings",
         "pipeline_refresh": "Refresh status",
-        "pipeline_warning": "⚠️ Ingestion can take up to **3 hours**: BDNS is rate-limited to "
-                            "9 requests/s, then dbt rebuilds the mart. The automatic reindex "
-                            "adds about **45 minutes**. It runs on GitHub Actions and "
-                            "continues if you close the page.",
-        "pipeline_confirm": "Confirm ingestion",
+        "pipeline_warning": "⚠️ Ingestion can take up to **1 hour**: Some of our sources "
+                            "are rate-limited, It runs on GitHub Actions and continues"
+                            " if you close the page.",
+        "pipeline_confirm": "Confirm",
         "pipeline_cancel": "Cancel",
         "pipeline_off": "Ingestion is disabled: set `GH_TOKEN` in the Space secrets.",
         "pipeline_error": "Could not start or read the workflow ({err}).",
@@ -212,11 +211,10 @@ LANG = {
         "pipeline_ingest": "Découvrir de nouvelles opportunités de financement",
         "pipeline_embed": "Lancer les embeddings",
         "pipeline_refresh": "Actualiser le statut",
-        "pipeline_warning": "⚠️ L'ingestion peut prendre jusqu'à **3 heures** : BDNS est "
-                            "limité à 9 requêtes/s, puis dbt reconstruit le mart. La "
-                            "réindexation automatique ajoute environ **45 minutes**. Elle "
-                            "tourne sur GitHub Actions et continue si vous fermez la page.",
-        "pipeline_confirm": "Confirmer l'ingestion",
+        "pipeline_warning": "⚠️ L'ingestion peut prendre jusqu'à **1 heure** : certaines de nos sources "
+                            "sont soumises à des limites de débit. Le processus s'exécute via GitHub Actions" 
+                            "et se poursuit même si vous fermez la page.",
+        "pipeline_confirm": "Confirmer",
         "pipeline_cancel": "Annuler",
         "pipeline_off": "L'ingestion est désactivée : définissez `GH_TOKEN` dans les secrets du Space.",
         "pipeline_error": "Impossible de lancer ou de lire le workflow ({err}).",

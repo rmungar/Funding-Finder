@@ -66,11 +66,6 @@ def _summary(state: RunState) -> None:
             counts[criterion.verdict] = counts.get(criterion.verdict, 0) + 1
     print(f"run_id:       {state.run_id}")
     print(f"status:       {state.status}")
-    print(f"data_mode:    {state.data_mode}")
-    print(f"rag_status:   {state.rag_status}")
-    print(f"index_status: {state.index_status}")
-    print(f"extraction:   {state.extraction_status}")
-    print(f"matching:     {state.matching_status}")
     print(f"opportunities:{len(state.items)}")
     included = sum(1 for item in state.items if item.included)
     excluded = len(state.items) - included
@@ -85,18 +80,12 @@ def _summary(state: RunState) -> None:
         f"{counts['met']} met / {counts['unclear']} unclear / "
         f"{counts['not_met']} not_met"
     )
-    if state.usage.calls:
-        print(f"llm_calls:    {state.usage.calls} ({state.usage.tokens} tokens)")
-    if state.usage.cache_hits:
-        print(f"cache_hits:   {state.usage.cache_hits} (steps served locally)")
     if state.rag_error:
         print(f"rag_error:    {state.rag_error}")
     if state.extraction_error:
         print(f"extract_err:  {state.extraction_error}")
     if state.matching_error:
         print(f"match_error:  {state.matching_error}")
-    for warning in state.index_warnings:
-        print(f"index_warning: {warning}")
     if state.errors:
         for error in state.errors:
             print(f"error:        {error}")

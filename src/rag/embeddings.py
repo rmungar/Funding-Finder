@@ -283,6 +283,14 @@ class RemoteEmbedder:
                     ordered = sorted(data, key=lambda item: item.get("index", 0))
                     return [item["embedding"] for item in ordered]
                 error = _response_error(response)
+                if (
+                    response.status_code == 429
+                    and "free-models-per-day" in error.lower()
+                ):
+                    raise EmbeddingError(
+                        f"Daily free-model quota exhausted for "
+                        f"{self.model_name}: {error}"
+                    )
                 if response.status_code not in _RETRY_STATUS:
                     exc_type = (
                         EmbeddingRejectedError

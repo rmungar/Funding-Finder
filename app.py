@@ -80,7 +80,9 @@ def _gpu_slot():
 
 
 INDEX_REPO = os.environ.get("INDEX_REPO", "carlosfr05/funding_finder_index")
-MODEL = os.environ.get("MODEL", "openrouter/particle-ai/particle-1:free")
+MODEL = os.environ.get("MODEL") or os.environ["RAG_LLM_MODEL"]
+if MODEL.startswith("openrouter/"):
+    MODEL = MODEL.removeprefix("openrouter/")
 
 COLLECTION = None  # set in main()
 CLIENT = None
@@ -245,7 +247,9 @@ def file_query(lang, file):
     except ValueError as exc:
         return "", t[exc.args[0]]
     except Exception as exc:  # unreadable file, missing pypdf, model down
-        return "", t["file_error"].format(err=type(exc).__name__)
+        return "", t["file_error"].format(
+            err=f"{type(exc).__name__}: {exc}"
+        )
     return (query, None) if query else ("", t["empty"])
 
 

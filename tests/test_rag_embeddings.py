@@ -103,6 +103,24 @@ def test_remote_embedder_retries_rate_limits(monkeypatch):
     assert vectors == pytest.approx([1.0, 0.0])
 
 
+def test_remote_embedder_does_not_retry_daily_free_quota(monkeypatch):
+    calls = _patch_post(
+        monkeypatch,
+        [
+            _Response(
+                {"error": {"message": "free-models-per-day quota exceeded"}},
+                status_code=429,
+            ),
+        ],
+    )
+    embedder = RemoteEmbedder("test/model", api_key="k")
+
+    with pytest.raises(EmbeddingError, match="Daily free-model quota exhausted"):
+        embedder.encode_query("q")
+
+    assert len(calls) == 1
+
+
 def test_remote_embedder_does_not_retry_auth_errors(monkeypatch):
     calls = _patch_post(
         monkeypatch,

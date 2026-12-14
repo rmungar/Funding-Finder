@@ -55,6 +55,29 @@ def test_cards_render_verdicts_and_escape_html() -> None:
     assert "https://example.org/call" in html
 
 
+def test_summary_hides_pipeline_and_usage_details() -> None:
+    state = _state()
+    state.usage.calls = 30
+    state.usage.tokens = 1200
+    state.usage.cache_hits = 4
+    state.index_warnings = ["stale index"]
+
+    summary = view.summary(state)
+
+    assert "**1 of 1** opportunities included" in summary
+    for detail in (
+        "RAG:",
+        "Extraction:",
+        "Matching:",
+        "Index:",
+        "Model calls:",
+        "Tokens:",
+        "Cache hits:",
+        "Index warning:",
+    ):
+        assert detail not in summary
+
+
 def test_review_flow_builds_human_decisions() -> None:
     state = _state()
     selected = view.choices(state)[0]

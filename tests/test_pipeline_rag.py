@@ -48,12 +48,15 @@ def test_pipeline_rag_mode(monkeypatch, tmp_path, profile, sample_hits):
             assert criterion.evidence
 
 
-def test_pipeline_exports_report_with_quality_status(
+def test_pipeline_report_hides_pipeline_and_usage_details(
     monkeypatch, tmp_path, profile, sample_hits
 ):
     service = FakeRagService(sample_hits)
     _configure(monkeypatch, tmp_path, service)
     state = run(new_run(profile))
+    state.usage.calls = 30
+    state.usage.tokens = 1200
+    state.usage.cache_hits = 4
 
     decisions = [
         HumanDecision(
@@ -70,9 +73,19 @@ def test_pipeline_exports_report_with_quality_status(
     markdown_path = Path(state.output["markdown_path"])
     assert markdown_path.is_file()
     markdown = markdown_path.read_text(encoding="utf-8")
-    assert "Data quality" in markdown
-    assert "Extraction:" in markdown
-    assert "Matching:" in markdown
+    for detail in (
+        "Data quality",
+        "**RAG:**",
+        "**Extraction:**",
+        "**Matching:**",
+        "**Index:**",
+        "Index warning:",
+        "Model calls:",
+        "Tokens:",
+        "Cache hits:",
+    ):
+        assert detail not in markdown
+    assert "usage" not in state.output
 
 
 def test_empty_index_falls_back_to_mock(monkeypatch, tmp_path, profile):

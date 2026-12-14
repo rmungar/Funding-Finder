@@ -313,7 +313,7 @@ def cards(state: RunState | None) -> str:
 
 
 def summary(state: RunState | None) -> str:
-    """Markdown block with data quality, verdict counts and warnings."""
+    """Markdown block with result counts and actionable errors."""
     if state is None:
         return ""
     counts = {"met": 0, "unclear": 0, "not_met": 0}
@@ -323,20 +323,10 @@ def summary(state: RunState | None) -> str:
     included = sum(1 for item in state.items if item.included)
 
     lines = [
-        f"**RAG:** {state.rag_status} · **Extraction:** {state.extraction_status} · "
-        f"**Matching:** {state.matching_status} · **Index:** {state.index_status}",
-        "",
         f"**{included} of {len(state.items)}** opportunities included. "
         f"Criteria: {counts['met']} appear met, {counts['unclear']} unclear, "
         f"{counts['not_met']} appear not met.",
     ]
-    if state.usage.calls:
-        lines.append(
-            f"**Model calls:** {state.usage.calls} · **Tokens:** {state.usage.tokens:,} "
-            f"· **Cache hits:** {state.usage.cache_hits}"
-        )
-    for warning in state.index_warnings:
-        lines.append(f"> Index warning: {warning}")
     for error in state.errors:
         lines.append(f"> **Error:** {error}")
     return "\n\n".join(lines)

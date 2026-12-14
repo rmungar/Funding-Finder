@@ -41,7 +41,7 @@ def summarize(client, model, text):
             "amount when present. Answer with the sentence only, no preamble.\n\n"
             f"DOCUMENT:\n{text}"
         )}],
-        max_tokens=8000,
+        max_tokens=256,
     )
     content = (response.choices[0].message.content or "").strip()
     # Free reasoning models can spend the budget thinking and return nothing:
