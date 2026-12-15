@@ -50,7 +50,7 @@ Sensitivity: a ±30 % error on every unit time still leaves the careful review a
 | Local Qwen build (used by the measured run) | 2026-11-27 | 21,375 |
 | Published index | 2026-12-11 | 22,048 |
 
-Source: [`docs/rag.md` § Index snapshots](../rag.md#index-snapshots). `python -m src.rag.cli stats` is the authority for the index on a given machine.
+Source: [Index snapshots in `docs/rag.md`](../rag.md#index-snapshots). `python -m src.rag.cli stats` is the authority for the index on a given machine.
 
 The manual step above assumes the person reaches a workable candidate list. In practice nobody reads 21,000 calls: the human baseline is a *sample* chosen by portal filters, while the agent ranks the whole index. That difference is a qualitative gain on top of the time saving and is not converted into minutes here.
 
@@ -64,7 +64,7 @@ The manual step above assumes the person reaches a workable candidate list. In p
 | Provider requests | 26 (25 chat + 1 final answer) | same file → `totals.provider_attempts` |
 | Tokens reported | 106,461 | same file → `totals.tokens` |
 | Cost reported | **$0.00** | same file → `totals.cost_usd` |
-| Calls retrieved / criteria extracted | 17 / 60 | `AI_DISCLOSURE.md` §2 |
+| Calls retrieved / criteria extracted | 17 / 60 | [`AI_DISCLOSURE.md` — Measured calls and tokens per run](AI_DISCLOSURE.md#2-measured-calls-and-tokens-per-run) |
 | Calls shortlisted / criteria scored | 10 / 41 | same |
 | Verdicts | 9 `met`, 32 `unclear`, 0 `not_met` | same |
 | Model that served | `meta/muse-ember-1.1:free` (25/25) | same |
@@ -114,7 +114,7 @@ Funding calls change constantly, so a founder repeats this search periodically. 
 | Checklist entry per call | 5 min | Estimated | verdict + justification per criterion |
 | Human checkpoint | 12 min | Estimated | 10 calls × ~70 s, evidence already surfaced |
 
-No unit time was stopwatched. Every estimated row is a round number with an explicit justification, and §2.1 gives the resulting range so a judge can see how sensitive the conclusion is. The challenge brief allows a saving that is "measured **or reasonably estimated**"; this report does not claim more precision than it has.
+No unit time was stopwatched. Every estimated row is a round number with an explicit justification, and [The same task at three levels of effort](#21-the-same-task-at-three-levels-of-effort) gives the resulting range so a judge can see how sensitive the conclusion is. The challenge brief allows a saving that is "measured **or reasonably estimated**"; this report does not claim more precision than it has.
 
 ---
 
@@ -123,7 +123,7 @@ No unit time was stopwatched. Every estimated row is a round number with an expl
 - **The agent's output defines the manual scope.** If a person would realistically shortlist fewer than 10 calls, steps 3–5 fall and the saving narrows. With 4 calls instead of 10, the baseline becomes 219 min (60 + 51 + 4 × 27) and the saving 92 %.
 - **The 32 `unclear` verdicts are real work.** They are not failures hidden in the average: the human still has to resolve the ones that matter. That cost is already inside the 12-minute checkpoint, and it is why the headline is 95 % and not 99 %.
 - **Free-model latency is variable.** 329.53 s was a cold-cache run on a free OpenRouter model; a warm cache or a faster model would improve the "after" side, and rate limits would worsen it.
-- **The corpus changes.** Index counts differ per build (§2.2); the retrieval step scales with the number of opportunities, not with the manual baseline.
+- **The corpus changes.** Index counts differ per build ([Breadth the manual baseline cannot cover](#22-breadth-the-manual-baseline-cannot-cover)); the retrieval step scales with the number of opportunities, not with the manual baseline.
 - **The step is search and screening only.** It does not include writing the application, gathering supporting documents, or the final legal check of the terms.
 
 ---
@@ -146,10 +146,10 @@ The agent removes reading and bookkeeping, not judgement.
 |---|---|
 | Official measurement | [`measurements/2026-12-12-usage.json`](measurements/2026-12-12-usage.json) |
 | Measurement harness | [`measurements/measure_run.py`](measurements/measure_run.py) |
-| Usage figures with caveats | [`AI_DISCLOSURE.md` §2](AI_DISCLOSURE.md#2-measured-calls-and-tokens-per-run) |
+| Usage figures with caveats | [Measured calls and tokens per run in `AI_DISCLOSURE.md`](AI_DISCLOSURE.md#2-measured-calls-and-tokens-per-run) |
 | Run trace (JSON + Markdown) | [`evidence/trazas/caf433b5.json`](evidence/trazas/caf433b5.json) · [`caf433b5.md`](evidence/trazas/caf433b5.md) |
 | Two further profiles | [`evidence/README.md`](evidence/README.md) |
-| Index snapshots | [`docs/rag.md` § Index snapshots](../rag.md#index-snapshots) |
+| Index snapshots | [Index snapshots in `docs/rag.md`](../rag.md#index-snapshots) |
 
 ```bash
 # Re-measure a run (writes usage.json; needs a free OpenRouter key and the RAG index)

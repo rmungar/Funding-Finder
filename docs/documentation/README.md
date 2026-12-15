@@ -68,8 +68,9 @@
 
 ### Lo que falta para poder enviar
 
-El detalle de cada pendiente, con responsable y destino, está en §5; la lista
-accionable, en §7.
+El detalle de cada pendiente, con responsable y destino, está en
+[Información pendiente](#5-información-pendiente); la lista accionable, en
+[Checklist final de envío](#7-checklist-final-de-envío).
 
 ---
 
@@ -89,11 +90,11 @@ accionable, en §7.
 | Acceso para pruebas | `EXTERNAL` | Space de Hugging Face | Integrante 2 | Redesplegar el Space con la nueva UI (`app.py` + `agent/` + `src/rag/` + `requirements-space.txt`) y confirmar URL pública sin cuenta. |
 | Repositorio público | `NEEDS REVIEW` | repo de GitHub | Ambos | Confirmar que es público, sin secretos y con instrucciones que funcionan. |
 | Informe de tiempo ahorrado | `NEEDS REVIEW` | [`TIME_SAVED.md`](TIME_SAVED.md) + [`measurements/`](measurements/) | Integrante 1 + Integrante 2 | Borrador completo (15 dic): “después” medido y “antes” por desglose de pasos con supuestos explícitos y sensibilidad (±30 %). Falta que Integrante 1 valide los tiempos unitarios y que se confirme la cifra con una persona de prueba. |
-| Sección de criterio humano | `NEEDS REVIEW` | [`docs/documentation/AI_DISCLOSURE.md` §4](AI_DISCLOSURE.md#4-human-judgment-section) · [`HUMAN_JUDGMENT_EVIDENCE.md`](HUMAN_JUDGMENT_EVIDENCE.md) | Integrante 1 | Archivo de evidencias finalizado con caso real de `reject` en el vídeo demo (01:12–01:22, con rationale y reporte generado). Quedan revisión final de producto y, opcionalmente, publicar el JSON del run o un caso `edit`/`add`; el vídeo además revela que el rationale se conserva entre oportunidades. |
-| Sección de IA responsable | `NEEDS REVIEW` | [`docs/documentation/AI_DISCLOSURE.md` §5](AI_DISCLOSURE.md#5-responsible-ai-section) | Integrante 2 | Datos, privacidad, límites y fallos escritos; auditoría de sesgos publicada; falta revisar retención del proveedor. |
+| Sección de criterio humano | `NEEDS REVIEW` | [Human judgment section in `docs/documentation/AI_DISCLOSURE.md`](AI_DISCLOSURE.md#4-human-judgment-section) · [`HUMAN_JUDGMENT_EVIDENCE.md`](HUMAN_JUDGMENT_EVIDENCE.md) | Integrante 1 | Archivo de evidencias finalizado con caso real de `reject` en el vídeo demo (01:12–01:22, con rationale y reporte generado). Quedan revisión final de producto y, opcionalmente, publicar el JSON del run o un caso `edit`/`add`; el vídeo además revela que el rationale se conserva entre oportunidades. |
+| Sección de IA responsable | `NEEDS REVIEW` | [Responsible AI section in `docs/documentation/AI_DISCLOSURE.md`](AI_DISCLOSURE.md#5-responsible-ai-section) | Integrante 2 | Datos, privacidad, límites y fallos escritos; auditoría de sesgos publicada; falta revisar retención del proveedor. |
 | Registro de uso de IA | `NEEDS REVIEW` | [`docs/ai_log.md`](../ai_log.md) | Integrante 1 | Filas y fechas ordenadas (15 dic), incluidas las herramientas del vídeo (SpeechGen, Mubert, Higgsfield Magi-2); falta la revisión final de que no falte ninguna herramienta. |
 | Limpieza de secretos | `TODO` | repo + video | Integrante 2 | Escanear repo, historial reciente, capturas y video. |
-| Uso gratuito de modelos y herramientas | `DONE` | [`docs/documentation/AI_DISCLOSURE.md`](AI_DISCLOSURE.md) §1.1 y §6 | Equipo | Confirmación del equipo (15 dic): solo free tiers u open-weight; no se usaron planes, modelos o créditos de pago. |
+| Uso gratuito de modelos y herramientas | `DONE` | [`docs/documentation/AI_DISCLOSURE.md`](AI_DISCLOSURE.md) ([Plan used](AI_DISCLOSURE.md#11-plan-used) y [Equal Access AI Policy](AI_DISCLOSURE.md#6-equal-access-ai-policy)) | Equipo | Confirmación del equipo (15 dic): solo free tiers u open-weight; no se usaron planes, modelos o créditos de pago. |
 
 ---
 
@@ -150,11 +151,11 @@ Entregables principales:
 
 | Dato que falta | Para qué se necesita | Quién lo aporta | Dónde se registrará |
 |---|---|---|---|
-| Modelo real usado en la demo final | Divulgación de IA | Integrante 1 | `docs/documentation/AI_DISCLOSURE.md` §1 |
+| Modelo real usado en la demo final | Divulgación de IA | Integrante 1 | [`docs/documentation/AI_DISCLOSURE.md` — Runtime models and providers](AI_DISCLOSURE.md#1-runtime-models-and-providers) |
 | ID del modelo de Copilot usado en esta sesión | Divulgación de herramientas de IA | Integrante 2 | `docs/ai_log.md` |
-| Unidad de tiempo manual validada por una persona de prueba | Informe de tiempo ahorrado / IA responsable | Ambos | [`TIME_SAVED.md`](TIME_SAVED.md) §2.1 y §6 |
-| Licencias y cadencia de las fuentes | IA responsable | Integrante 1 | `docs/documentation/AI_DISCLOSURE.md` §5.1 |
-| Política de retención del proveedor | Privacidad | Integrante 2 | `docs/documentation/AI_DISCLOSURE.md` §5.2 |
+| Unidad de tiempo manual validada por una persona de prueba | Informe de tiempo ahorrado / IA responsable | Ambos | [`TIME_SAVED.md`](TIME_SAVED.md) ([The same task at three levels of effort](TIME_SAVED.md#21-the-same-task-at-three-levels-of-effort) y [Assumptions and what would change the number](TIME_SAVED.md#6-assumptions-and-what-would-change-the-number)) |
+| Licencias y cadencia de las fuentes | IA responsable | Integrante 1 | [`docs/documentation/AI_DISCLOSURE.md` — Data used](AI_DISCLOSURE.md#51-data-used) |
+| Política de retención del proveedor | Privacidad | Integrante 2 | [`docs/documentation/AI_DISCLOSURE.md` — Privacy](AI_DISCLOSURE.md#52-privacy) |
 | URL pública del Space y su secreto de modelo | Acceso para pruebas | Integrante 2 | Devpost + README |
 
 ---

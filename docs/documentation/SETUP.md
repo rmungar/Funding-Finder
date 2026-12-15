@@ -70,7 +70,7 @@ Useful switches:
 | `RAG_AGENT_RESULT_LIMIT` | `10` | Number of retrieved opportunities fed to the agent. |
 
 Every `RAG_*` variable, its default and the ingestion settings are listed in
-[`docs/rag.md` § Configuration](../rag.md#configuration).
+[Configuration in `docs/rag.md`](../rag.md#configuration).
 
 > **Do not** put real keys in `README.md`, `docs/`, shell history, or screenshots. The
 > root README uses a placeholder such as `sk-or-v1-...`; that is not a secret.

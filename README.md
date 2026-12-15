@@ -26,7 +26,7 @@ Each row is the canonical source for its topic; when two documents disagree, the
 The index has been built more than once (an earlier local Qwen build and the published
 remote-embedding index), so opportunity and chunk counts differ between documents. Do not
 mix them; the dated table is in
-[`docs/rag.md` § Index snapshots](docs/rag.md#index-snapshots).
+[Index snapshots in `docs/rag.md`](docs/rag.md#index-snapshots).
 `python -m src.rag.cli stats` is the authority for the index on your machine, and
 [`filtros-desplegables-oportunidades.md`](filtros-desplegables-oportunidades.md) is a dated
 snapshot of the published index.

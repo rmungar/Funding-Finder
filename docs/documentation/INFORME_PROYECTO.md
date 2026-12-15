@@ -59,13 +59,13 @@ embeddings de pesos abiertos que puede ejecutarse en local.
 
 | Requisito | Cómo se cumple | Dónde se demuestra |
 |---|---|---|
-| Ahorrar tiempo a quien emprende en una tarea concreta | Lista corta + checklist de elegibilidad con evidencia, a partir de un perfil | §2 y §4 |
-| Mantener a una persona al cargo de las decisiones | `checkpoint_1` con `accept` / `edit` / `reject` / `add` / `confirm`; la solicitud no se automatiza | §5 y §6.3 |
-| Usar solo modelos gratuitos | Variantes `:free` y embeddings de pesos abiertos; fallback sin modelo | §7.1 y §9 |
-| Declarar el uso de IA para programar | Registro de herramientas y sesiones | §9.2 y [`AI_DISCLOSURE.md`](AI_DISCLOSURE.md) |
+| Ahorrar tiempo a quien emprende en una tarea concreta | Lista corta + checklist de elegibilidad con evidencia, a partir de un perfil | [El problema y la tarea concreta](#2-el-problema-y-la-tarea-concreta) y [utilidad y factibilidad](#4-por-qué-es-útil-y-cuándo-es-factible-criterio-3d) |
+| Mantener a una persona al cargo de las decisiones | `checkpoint_1` con `accept` / `edit` / `reject` / `add` / `confirm`; la solicitud no se automatiza | [Decisiones humanas](#5-decisiones-que-quedan-en-manos-de-una-persona) y [punto de control humano](#63-punto-de-control-humano) |
+| Usar solo modelos gratuitos | Variantes `:free` y embeddings de pesos abiertos; fallback sin modelo | [Modelos y proveedores](#71-modelos-y-proveedores) y [modelos gratuitos](#9-modelos-gratuitos-y-uso-declarado-de-ia) |
+| Declarar el uso de IA para programar | Registro de herramientas y sesiones | [Uso de IA para construir el proyecto](#92-uso-de-ia-para-construir-el-proyecto) y [`AI_DISCLOSURE.md`](AI_DISCLOSURE.md) |
 | Documento en castellano con PLN, utilidad, arquitectura y detalles técnicos | Este informe | Todo el documento |
 | Contribución de cada miembro | Tabla y detalle individual por persona | Sección 11 |
-| Versión funcional, vídeo y envío | Interfaz Gradio, CLI y Space público; vídeo de 2:10 publicado y página de Devpost | §7.3, §7.5 y §12 |
+| Versión funcional, vídeo y envío | Interfaz Gradio, CLI y Space público; vídeo de 2:10 publicado y página de Devpost | [Interfaz](#73-interfaz), [despliegue](#75-despliegue) y [enlaces de entrega](#12-enlaces-de-entrega) |
 
 ---
 
@@ -872,8 +872,8 @@ detrás.
 | AI Disclosure Statement | [docs/documentation/AI_DISCLOSURE.md](https://github.com/rmungar/Funding-Finder/blob/main/docs/documentation/AI_DISCLOSURE.md) | Disponible |
 | Time-Saved Report | [docs/documentation/TIME_SAVED.md](https://github.com/rmungar/Funding-Finder/blob/main/docs/documentation/TIME_SAVED.md) | Disponible |
 | Human Judgment evidence | [docs/documentation/HUMAN_JUDGMENT_EVIDENCE.md](https://github.com/rmungar/Funding-Finder/blob/main/docs/documentation/HUMAN_JUDGMENT_EVIDENCE.md) | Disponible |
-| Responsible AI y auditoría de sesgos | §10, [AI_DISCLOSURE.md](https://github.com/rmungar/Funding-Finder/blob/main/docs/documentation/AI_DISCLOSURE.md) §5 y [BIAS_AUDIT.md](https://github.com/rmungar/Funding-Finder/blob/main/docs/documentation/BIAS_AUDIT.md) | Disponibles |
-| Modelos gratuitos en runtime | §9 y [AI_DISCLOSURE.md](https://github.com/rmungar/Funding-Finder/blob/main/docs/documentation/AI_DISCLOSURE.md) | Confirmado por el equipo (15 dic 2026) |
+| Responsible AI y auditoría de sesgos | [Limitaciones y riesgos](#10-limitaciones-y-riesgos), [Responsible AI en AI_DISCLOSURE.md](https://github.com/rmungar/Funding-Finder/blob/main/docs/documentation/AI_DISCLOSURE.md#5-responsible-ai-section) y [BIAS_AUDIT.md](https://github.com/rmungar/Funding-Finder/blob/main/docs/documentation/BIAS_AUDIT.md) | Disponibles |
+| Modelos gratuitos en runtime | [Modelos gratuitos y uso declarado de IA](#9-modelos-gratuitos-y-uso-declarado-de-ia) y [AI_DISCLOSURE.md](https://github.com/rmungar/Funding-Finder/blob/main/docs/documentation/AI_DISCLOSURE.md) | Confirmado por el equipo (15 dic 2026) |
 
 ---
 
@@ -881,11 +881,11 @@ detrás.
 
 | Criterio | Dónde se responde |
 |---|---|
-| **3a) Uso del PLN** | §3: NLU del perfil, RAG semántico, extracción de información, inferencia textual y generación anclada |
-| **3d) Utilidad y factibilidad** | §4: por qué es útil, condiciones de aplicabilidad y casos en los que no lo sería; §5: decisiones humanas |
-| **3g) Diseño** | §6 y §7: arquitectura, pipeline, checkpoint, modelos, RAG, interfaz y observabilidad |
-| **3g) Tareas** | §8: tres peticiones de ejemplo y evidencia de ejecución |
-| **3g) Aplicación** | §6.4 y §7.3: interfaz Gradio funcional, CLI y pasos de instalación |
+| **3a) Uso del PLN** | [Uso del PLN](#3-qué-uso-hace-el-agente-del-pln-criterio-3a): NLU del perfil, RAG semántico, extracción de información, inferencia textual y generación anclada |
+| **3d) Utilidad y factibilidad** | [Utilidad y factibilidad](#4-por-qué-es-útil-y-cuándo-es-factible-criterio-3d): por qué es útil, condiciones de aplicabilidad y casos en los que no lo sería; [decisiones humanas](#5-decisiones-que-quedan-en-manos-de-una-persona): qué queda en manos de la persona |
+| **3g) Diseño** | [Arquitectura del agente](#6-arquitectura-del-agente) y [detalles técnicos](#7-detalles-técnicos): arquitectura, pipeline, checkpoint, modelos, RAG, interfaz y observabilidad |
+| **3g) Tareas** | [Trazas, evidencias y peticiones de ejemplo](#8-trazas-evidencias-y-tres-peticiones-de-ejemplo): tres peticiones de ejemplo y evidencia de ejecución |
+| **3g) Aplicación** | [Componentes principales](#64-componentes-principales) y [detalles de la interfaz](#73-interfaz): interfaz Gradio funcional, CLI y pasos de instalación |
 
 ---
 

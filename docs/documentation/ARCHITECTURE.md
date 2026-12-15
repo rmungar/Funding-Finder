@@ -300,10 +300,10 @@ Devpost and the PNG is a fallback for platforms that do not accept SVG.
 
 | Diagram | Source | Vector | Raster |
 |---|---|---|---|
-| System at a glance (§2) | [`system-planes.mmd`](diagrams/system-planes.mmd) | [`SVG`](diagrams/system-planes.svg) | [`PNG`](diagrams/system-planes.png) |
-| Runtime pipeline (§3) | [`runtime-pipeline.mmd`](diagrams/runtime-pipeline.mmd) | [`SVG`](diagrams/runtime-pipeline.svg) | [`PNG`](diagrams/runtime-pipeline.png) |
-| Human checkpoint (§4) | [`human-checkpoint.mmd`](diagrams/human-checkpoint.mmd) | [`SVG`](diagrams/human-checkpoint.svg) | [`PNG`](diagrams/human-checkpoint.png) |
-| RAG retrieval flow (§5) | [`rag-retrieval.mmd`](diagrams/rag-retrieval.mmd) | [`SVG`](diagrams/rag-retrieval.svg) | [`PNG`](diagrams/rag-retrieval.png) |
+| [System at a glance](#2-system-at-a-glance) | [`system-planes.mmd`](diagrams/system-planes.mmd) | [`SVG`](diagrams/system-planes.svg) | [`PNG`](diagrams/system-planes.png) |
+| [Runtime pipeline](#3-runtime-pipeline) | [`runtime-pipeline.mmd`](diagrams/runtime-pipeline.mmd) | [`SVG`](diagrams/runtime-pipeline.svg) | [`PNG`](diagrams/runtime-pipeline.png) |
+| [Human checkpoint](#4-human-checkpoint-checkpoint_1) | [`human-checkpoint.mmd`](diagrams/human-checkpoint.mmd) | [`SVG`](diagrams/human-checkpoint.svg) | [`PNG`](diagrams/human-checkpoint.png) |
+| [RAG retrieval flow](#5-data-plane-and-retrieval) | [`rag-retrieval.mmd`](diagrams/rag-retrieval.mmd) | [`SVG`](diagrams/rag-retrieval.svg) | [`PNG`](diagrams/rag-retrieval.png) |
 
 Regenerate an export with Mermaid CLI:
 
