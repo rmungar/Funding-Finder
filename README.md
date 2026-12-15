@@ -15,6 +15,7 @@ Each row is the canonical source for its topic; when two documents disagree, the
 | Implemented architecture and known risks | [`docs/documentation/ARCHITECTURE.md`](docs/documentation/ARCHITECTURE.md) |
 | Setup and local usage | [`docs/documentation/SETUP.md`](docs/documentation/SETUP.md) |
 | Runtime models, AI disclosure and responsible AI | [`docs/documentation/AI_DISCLOSURE.md`](docs/documentation/AI_DISCLOSURE.md) |
+| Time-Saved Report (EN) | [`docs/documentation/TIME_SAVED.md`](docs/documentation/TIME_SAVED.md) |
 | Measured calls, tokens and wall-clock time | [`docs/documentation/measurements/`](docs/documentation/measurements/) |
 | RAG internals | [`docs/rag.md`](docs/rag.md) |
 | AI tools used to build the project | [`docs/ai_log.md`](docs/ai_log.md) |
