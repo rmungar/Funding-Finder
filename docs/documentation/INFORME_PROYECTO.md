@@ -867,7 +867,7 @@ detrás.
 | Agente desplegado (Gradio Space) | <https://huggingface.co/spaces/carlosfr05/Funding_Finder> | Público; probado sin cuenta (15 dic 2026) |
 | Instrucciones de instalación y uso local | <https://github.com/rmungar/Funding-Finder/blob/main/docs/documentation/SETUP.md> y <https://github.com/rmungar/Funding-Finder#15-installation-and-usage> | Disponibles |
 | Vídeo de funcionamiento (2:10, máx. 3 min) | <https://youtu.be/tq4lZwoIO9w> | Publicado en YouTube (15 dic 2026) |
-| Página del proyecto en Devpost | <https://devpost.com/software/funding-finder> | Página del reto HETIC; envío final antes del 18 dic 2026 |
+| Página del proyecto en Devpost | <https://devpost.com/software/funding-finder> | Publicada y accesible sin iniciar sesión (15 dic 2026) |
 | Arquitectura técnica | [docs/documentation/ARCHITECTURE.md](https://github.com/rmungar/Funding-Finder/blob/main/docs/documentation/ARCHITECTURE.md) | Disponible |
 | AI Disclosure Statement | [docs/documentation/AI_DISCLOSURE.md](https://github.com/rmungar/Funding-Finder/blob/main/docs/documentation/AI_DISCLOSURE.md) | Disponible |
 | Time-Saved Report | [docs/documentation/TIME_SAVED.md](https://github.com/rmungar/Funding-Finder/blob/main/docs/documentation/TIME_SAVED.md) | Disponible |

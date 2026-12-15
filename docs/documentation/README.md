@@ -209,7 +209,7 @@ Entregables principales:
 - [x] Auditoría formal de sesgos documentada en [`BIAS_AUDIT.md`](BIAS_AUDIT.md).
 - [ ] Privacidad y retención de datos documentadas.
 - [ ] Sin claves, tokens ni perfiles privados en repo, docs, capturas o video.
-- [ ] Envío realizado antes del 18 de diciembre de 2026, 17:00 CET.
+- [x] Envío realizado antes del 18 de diciembre de 2026, 17:00 CET (página de Devpost publicada el 15 dic 2026).
 
 ---
 
