@@ -2,7 +2,7 @@
 
 **Asignatura:** MIA · 26–27 — Proyecto 1: Un asistente para una empresa<br>
 **Opción elegida:** C — *AI Agents for Founders Challenge* (HETIC, París)<br>
-**Equipo:** Raúl Muñoz, Carlos Fraidias, Eduardo Sumarriva y Eloy Ruiz<br>
+**Equipo:** Raúl Muñoz, Carlos Fraidias, Eduardo Sumariva y Eloy Ruiz<br>
 **Repositorio:** <https://github.com/rmungar/Funding-Finder><br>
 **Agente desplegado:** <https://huggingface.co/spaces/carlosfr05/Funding_Finder><br>
 **Vídeo de funcionamiento:** <https://youtu.be/tq4lZwoIO9w><br>
@@ -653,7 +653,7 @@ comprobar.
 |---|---|---|---|
 | **Raúl Muñoz** | Coordinación, ingesta, workflows y Space | Creó el repositorio; definió con el profesor el uso de OpenRouter `:free`, Gradio en Hugging Face Spaces y GitHub Actions; montó la ingesta semanal (BDNS, UE y Francia), dbt y publicación del parquet; construyó la interfaz Gradio, el checkpoint humano y el Space | 61 commits (`rmungar` + `JP`), `0932e37`, `.github/workflows/`, `run_weekly.py`, `src/dbt/`, `app.py`, `ui/` |
 | **Carlos Fraidias** | Interfaz y decisiones de plataforma | Descartó BigQuery con argumentos técnicos y de coste (facturación, caducidad del sandbox y credenciales) y respaldó DuckDB; modularizó la interfaz Gradio en `ui/`; creó el script de sincronización con el Space | `cc78cf7`, `ui/__init__.py`, `ui/results.py`, `ui/styles.py`, `app.py`, `i18n.py`, `scripts/sync_space.ps1` |
-| **Eduardo Sumarriva** | Esqueleto, documentación y comunicación | Implementó el *walking skeleton* con checkpoint humano; creó el registro de IA y el notebook compartido de coordinación; reestructuró la documentación y detectó incoherencias entre documentos; registró al equipo en Devpost y escribió el guion del vídeo | `d80887d`, `654eff0`, `agent/state.py`, `agent/pipeline.py`, `agent/llm.py`, `app.py`, `scripts/smoke_test.py`, `docs/ai_log.md` |
+| **Eduardo Sumariva** | Esqueleto, documentación y comunicación | Implementó el *walking skeleton* con checkpoint humano; creó el registro de IA y el notebook compartido de coordinación; reestructuró la documentación y detectó incoherencias entre documentos; registró al equipo en Devpost y escribió el guion del vídeo | `d80887d`, `654eff0`, `agent/state.py`, `agent/pipeline.py`, `agent/llm.py`, `app.py`, `scripts/smoke_test.py`, `docs/ai_log.md` |
 | **Eloy Ruiz** | Ingesta inicial, RAG, agente, pruebas y documentación | Prototipó la ingesta real con DuckDB y dlt; construyó la capa RAG completa; implementó la extracción de criterios, la comparación con evidencia, las cachés y los reintentos; escribió las pruebas, la documentación técnica, las mediciones y este informe | `08565be`, `dea5313`, `c5dc118`, `ca308bc`, `src/rag/`, `agent/extraction.py`, `agent/matching.py`, `tests/`, `docs/documentation/`, `measurements/` |
 
 ### 11.1 Raúl Muñoz — coordinación, datos y producto
@@ -694,7 +694,7 @@ comprobar.
 - **Verificación.** Comprobó el Space durante el desarrollo y trasladó al equipo los
   fallos de despliegue que encontraba.
 
-### 11.3 Eduardo Sumarriva — esqueleto, documentación y materiales de entrega
+### 11.3 Eduardo Sumariva — esqueleto, documentación y materiales de entrega
 
 - **Walking skeleton.** Implementó el primer flujo de extremo a extremo con datos
   simulados: `agent/state.py` (`RunState` serializable), `agent/pipeline.py`
