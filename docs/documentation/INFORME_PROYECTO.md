@@ -1,10 +1,13 @@
 # Funding Finder — Informe del proyecto
 
-**Asignatura:** MIA · 26–27 — Proyecto 1: Un asistente para una empresa
-**Opción elegida:** C — *AI Agents for Founders Challenge* (HETIC, París)
-**Equipo:** Raúl Muñoz, Carlos Fraidias, Eduardo Sumarriva y Eloy Ruiz
-**Repositorio:** <https://github.com/rmungar/Funding-Finder>
-**Fecha del informe:** 14 de diciembre de 2026
+**Asignatura:** MIA · 26–27 — Proyecto 1: Un asistente para una empresa<br>
+**Opción elegida:** C — *AI Agents for Founders Challenge* (HETIC, París)<br>
+**Equipo:** Raúl Muñoz, Carlos Fraidias, Eduardo Sumarriva y Eloy Ruiz<br>
+**Repositorio:** <https://github.com/rmungar/Funding-Finder><br>
+**Agente desplegado:** <https://huggingface.co/spaces/carlosfr05/Funding_Finder><br>
+**Vídeo de funcionamiento:** <https://youtu.be/tq4lZwoIO9w><br>
+**Página del proyecto (Devpost):** <https://devpost.com/software/funding-finder><br>
+**Fecha del informe:** 15 de diciembre de 2026
 
 > Este documento es el entregable en castellano para la asignatura. Explica qué uso
 > hace el agente del procesamiento del lenguaje natural, por qué es útil en el caso
@@ -62,7 +65,7 @@ embeddings de pesos abiertos que puede ejecutarse en local.
 | Declarar el uso de IA para programar | Registro de herramientas y sesiones | §9.2 y [`AI_DISCLOSURE.md`](AI_DISCLOSURE.md) |
 | Documento en castellano con PLN, utilidad, arquitectura y detalles técnicos | Este informe | Todo el documento |
 | Contribución de cada miembro | Tabla y detalle individual por persona | Sección 11 |
-| Versión funcional, vídeo y envío | Interfaz Gradio, CLI y Space; vídeo y Devpost pendientes de cerrar | §7.3, §7.5 y §12 |
+| Versión funcional, vídeo y envío | Interfaz Gradio, CLI y Space público; vídeo de 2:10 publicado y página de Devpost | §7.3, §7.5 y §12 |
 
 ---
 
@@ -448,6 +451,8 @@ desactivar el modelo en una etapa concreta (`RAG_EXTRACTION_MODEL`,
 | Cachés | Embeddings de consulta, extracción, comparación y respuestas |
 | Comparación en lote | Una petición para toda la lista corta (`RAG_AGENT_BATCH_MATCHING=1`) |
 
+![Recuperación híbrida: embeddings, BM25 y Reciprocal Rank Fusion](diagrams/rag-retrieval.png)
+
 La recuperación combina dos señales porque cada una cubre un fallo de la otra: los
 embeddings encuentran paráfrasis y traducciones; BM25 evita perder nombres propios,
 importes o requisitos exactos.
@@ -492,11 +497,12 @@ reales, con *fallback* o con datos de demostración.
 ### 7.5 Despliegue
 
 - **Repositorio**: código, tests, documentación y scripts de evaluación.
-- **Space de Hugging Face**: `app.py` + `agent/` + `src/rag/` + `ui/` +
-  `requirements-space.txt`; el único secreto es `OPENROUTER_API_KEY`. El índice se
-  descarga la primera vez desde el dataset publicado.
+- **Space de Hugging Face**: <https://huggingface.co/spaces/carlosfr05/Funding_Finder>
+  (`app.py` + `agent/` + `src/rag/` + `ui/` + `requirements-space.txt`); el único
+  secreto es `OPENROUTER_API_KEY`. El índice se descarga la primera vez desde el
+  dataset publicado. Comprobado sin cuenta el 15 dic 2026.
 - **Local**: `python app.py` o la CLI `python -m agent.cli run --profile ...`.
-- **Tests**: `python -m pytest -q` (92 tests en la última comprobación, 14 dic 2026).
+- **Tests**: `python -m pytest -q` (99 tests en la última comprobación, 15 dic 2026).
 - **Smoke test**: `python scripts/smoke_test.py`.
 
 ### 7.6 Pruebas y evaluación
@@ -558,12 +564,24 @@ legible para la persona. Las copias públicas de las tres ejecuciones de ejemplo
 
 ### 8.3 Decisiones humanas registradas
 
-Las ejecuciones de ejemplo contienen decisiones de tipo `confirm` para todas las
-oportunidades. Eso demuestra que el checkpoint se ejerce, pero **no demuestra una
-revisión crítica**. Para la evaluación y el vídeo hay que mostrar al menos una acción
-`edit` o `reject` con su justificación: por ejemplo, rechazar una convocatoria porque
-el perfil no acredita la antigüedad exigida, o editar el plazo tras comprobar la
-convocatoria oficial.
+Las tres ejecuciones de ejemplo en `evidence/trazas/` contienen decisiones de tipo
+`confirm` para todas las oportunidades: demuestran que el checkpoint y el registro
+*append-only* funcionan de extremo a extremo, pero no una revisión crítica.
+
+El vídeo demo publicado ([https://youtu.be/tq4lZwoIO9w](https://youtu.be/tq4lZwoIO9w),
+2:10) sí muestra una revisión humana real en la interfaz Gradio: sobre una lista corta de
+tres oportunidades, la persona revisora **rechaza** `bdns:934562` con la justificación
+“Doesn't match this company's profile.” (≈ 01:12–01:14), **acepta** las otras dos y
+**confirma** la revisión para generar el informe final (≈ 01:18–01:22), que incluye la
+tabla **Human decisions** con acción, oportunidad y justificación, además del aviso de
+que el informe es una ayuda de lectura y no una decisión de elegibilidad. Los detalles y
+las capturas están en [`HUMAN_JUDGMENT_EVIDENCE.md`](HUMAN_JUDGMENT_EVIDENCE.md).
+
+> **Nota de transparencia:** en la versión de la interfaz que aparece en el vídeo, el
+> campo de justificación conservaba el texto entre oportunidades (por eso las dos filas
+> `accept` muestran la misma frase); el rechazo es claro y humano, pero las justificaciones
+> de los `accept` no deben leerse como una afirmación de encaje. El comportamiento se
+> corrigió después en `app.py` (commit `1e45e3d`, 15 dic 2026).
 
 ---
 
@@ -587,9 +605,9 @@ convocatoria oficial.
 El uso de asistentes de IA para escribir código, prompts, tests y documentación está
 declarado en [`AI_DISCLOSURE.md`](AI_DISCLOSURE.md) y en el registro cronológico
 [`docs/ai_log.md`](../ai_log.md). Herramientas declaradas: Claude Sonnet 5.5 (una
-sesión) y OpenCode con DeepSeek V4.1 Flash Free (varias sesiones). Todo el código
-generado se revisó y se ejecutó localmente; los comandos de verificación están en
-[`SETUP.md`](SETUP.md).
+sesión), OpenCode con DeepSeek V4.1 Flash Free (varias sesiones) y GitHub Copilot
+(una sesión de revisión documental). Todo el código generado se revisó y se ejecutó
+localmente; los comandos de verificación están en [`SETUP.md`](SETUP.md).
 
 ---
 
@@ -603,16 +621,22 @@ generado se revisó y se ejecutó localmente; los comandos de verificación est�
   medida, 32 de 41 criterios quedaron en `unclear`; eso es honestidad, no un fallo.
 - **Modelos gratuitos**: cuota compartida, respuestas vacías o JSON inválido. El
   sistema reintenta, usa un modelo de respaldo o cae al modo determinista.
-- **Sesgos**: no se ha hecho una auditoría formal. Hay sesgo de cobertura (países con
-  mejores datos), de idioma, de sector y de perfil (quien escribe un perfil detallado
-  recibe mejores resultados).
+- **Sesgos**: la auditoría formal está documentada en
+  [`BIAS_AUDIT.md`](BIAS_AUDIT.md). Encuentra un corpus muy concentrado en español y
+  en convocatorias BDNS (91,51 %), menor calidad de extracción en muestras controladas
+  en inglés y limitaciones de cobertura geográfica y sectorial. No se usaron métricas
+  demográficas de justicia porque no hay datos demográficos fiables; el proyecto no
+  afirma ser imparcial.
 - **Privacidad**: el perfil y los fragmentos se envían al proveedor cuando el modelo
   está activo. No hay autenticación ni política de retención; no debe describirse como
   sistema privado o conforme al RGPD.
-- **Sin Langfuse**: la observabilidad se limita al `RunState` y al informe. Si la
-  evaluación exige trazas en una plataforma, es la carencia principal.
-- **El Space puede quedar por detrás del repositorio**: hay que redesplegarlo con la
-  versión actual y probarlo como si se fuera el jurado.
+- **Sin Langfuse**: la observabilidad se limita al `RunState` JSON y al informe
+  Markdown; las tres trazas reproducibles están en
+  [`evidence/trazas/`](evidence/trazas/). No se ha integrado una plataforma externa de
+  observabilidad en esta versión.
+- **El Space puede quedar por detrás del repositorio**: la versión pública responde sin
+  cuenta con el índice real (probado el 15 dic 2026), pero puede no incluir los últimos
+  commits de correcciones menores.
 
 ---
 
@@ -705,7 +729,7 @@ comprobar.
   y `agent/cli.py`. Añadió cachés, comparación en lote, reintentos, exclusión de
   concesiones directas y validación para evitar falsos positivos; con ello bajó una
   primera ejecución en frío de 21 a 12 peticiones al modelo.
-- **Pruebas y evidencia.** Amplió la suite hasta 92 pruebas, mantuvo el *smoke test*
+- **Pruebas y evidencia.** Amplió la suite de pruebas (92 al 14 dic 2026; 99 en la versión final), mantuvo el *smoke test*
   del flujo completo, midió llamadas, tokens y tiempo (`measurements/`, ejecución
   `caf433b5`) y documentó tres peticiones reales con sus trazas en `evidence/`.
 - **Documentación.** Redactó el paquete `docs/documentation/` (arquitectura, puesta
@@ -727,15 +751,19 @@ detrás.
 
 | Entregable | Enlace / ubicación | Estado |
 |---|---|---|
-| Repositorio con código y documentación | <https://github.com/rmungar/Funding-Finder> | Disponible |
-| Inscripción del equipo en el reto | Plataforma del reto | Verificar antes del envío |
+| Repositorio con código y documentación | <https://github.com/rmungar/Funding-Finder> | Público y disponible |
+| Inscripción del equipo en el reto | Devpost — equipo de 4 miembros | Registrado |
 | Este informe en castellano | `docs/documentation/INFORME_PROYECTO.md` | Disponible |
-| Arquitectura técnica | `docs/documentation/ARCHITECTURE.md` | Disponible |
-| Divulgación de IA | `docs/documentation/AI_DISCLOSURE.md` | Disponible |
-| Agente desplegado o instrucciones | Space de Hugging Face + [`SETUP.md`](SETUP.md) | Verificar URL pública |
-| Modelos gratuitos en runtime | §9 y [`AI_DISCLOSURE.md`](AI_DISCLOSURE.md) | Documentado; confirmar plan en el panel |
-| Vídeo de funcionamiento (máx. 3 min) | — | Pendiente de grabar y subir |
-| Página del proyecto en Devpost | — | Pendiente de publicar |
+| Agente desplegado (Gradio Space) | <https://huggingface.co/spaces/carlosfr05/Funding_Finder> | Público; probado sin cuenta (15 dic 2026) |
+| Instrucciones de instalación y uso local | [`docs/documentation/SETUP.md`](SETUP.md) y `README.md` | Disponibles |
+| Vídeo de funcionamiento (2:10, máx. 3 min) | <https://youtu.be/tq4lZwoIO9w> | Publicado en YouTube (15 dic 2026) |
+| Página del proyecto en Devpost | <https://devpost.com/software/funding-finder> | Página del reto HETIC; envío final antes del 18 dic 2026 |
+| Arquitectura técnica | [`docs/documentation/ARCHITECTURE.md`](ARCHITECTURE.md) | Disponible |
+| AI Disclosure Statement | [`docs/documentation/AI_DISCLOSURE.md`](AI_DISCLOSURE.md) | Disponible |
+| Time-Saved Report | [`docs/documentation/TIME_SAVED.md`](TIME_SAVED.md) | Disponible |
+| Human Judgment evidence | [`docs/documentation/HUMAN_JUDGMENT_EVIDENCE.md`](HUMAN_JUDGMENT_EVIDENCE.md) | Disponible |
+| Responsible AI y auditoría de sesgos | §10, [`AI_DISCLOSURE.md`](AI_DISCLOSURE.md) §5 y [`BIAS_AUDIT.md`](BIAS_AUDIT.md) | Disponibles |
+| Modelos gratuitos en runtime | §9 y [`AI_DISCLOSURE.md`](AI_DISCLOSURE.md) | Confirmado por el equipo (15 dic 2026) |
 
 ---
 
@@ -751,5 +779,9 @@ detrás.
 
 ---
 
-*Documento vivo: se actualiza hasta la entrega del 15 de diciembre de 2026. Las cifras
-de ejecución y los estados de los entregables deben revisarse el día del envío.*
+*Versión final para la entrega del 15 de diciembre de 2026.*
+
+- **Repositorio:** <https://github.com/rmungar/Funding-Finder>
+- **Agente desplegado:** <https://huggingface.co/spaces/carlosfr05/Funding_Finder>
+- **Vídeo de funcionamiento:** <https://youtu.be/tq4lZwoIO9w>
+- **Página del proyecto en Devpost:** <https://devpost.com/software/funding-finder>
