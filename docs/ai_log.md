@@ -1,9 +1,11 @@
 # AI Log
 
-Every AI tool or model used to design or build Funding Finder is recorded here.
+Every AI tool or model used to design or build Funding Finder, or to produce a
+submission deliverable (including the demo video), is recorded here.
 This log feeds the **AI-assisted building** part of the submission disclosure.
-Add a row whenever you use an AI tool to write code, prompts, tests, copy or
-design decisions. Never paste API keys or private user data into this file.
+Add a row whenever you use an AI tool to write code, prompts, tests, copy,
+design decisions or video assets. Never paste API keys or private user data into
+this file.
 Rows are ordered by date (oldest first).
 
 > Index figures in this log are dated snapshots. See
@@ -21,6 +23,8 @@ Rows are ordered by date (oldest first).
 | 2026-12-12 | Team | OpenCode (DeepSeek V4.1 Flash Free) | Free tier | Documentation cleanup: documentation index in the root README, dated index snapshots, internal-reference banners, `Instrucciones.md` corrected to the real ingestion CLI, links and counts reconciled, paid-model recommendation removed | Docs-only change; no application code modified; all relative links and anchors checked |
 | 2026-12-12 | Team | OpenCode (DeepSeek V4.1 Flash Free) | Free tier | Reliability fix in `agent/llm.py` (removed import-time `sys.exit`, module-level client and demo chat call), Mermaid diagrams exported to SVG/PNG, stale free-model ids replaced (`particle-1:free` is no longer free) and a measured pipeline run recorded | `pytest -q` → 84 passed; `scripts/smoke_test.py` → Walking skeleton OK; measurement harness and JSON under `docs/documentation/measurements/`; models used: `meta/muse-ember-1.1:free` (primary) and `nvidia/nemotron-3.5-super-vl:free` (fallback), both free |
 | 2026-12-13 | Team | OpenCode (DeepSeek V4.1 Flash Free) | Free tier | Gradio Space rewritten to run the agent pipeline (`app.py` + `agent/` + `src/rag/`), UI rendering/review helpers with tests, trimmed `requirements-space.txt`, docs updated | `pytest -q` → 85 passed; `scripts/smoke_test.py` → Walking skeleton OK; UI handlers run headlessly against the local index (2 opportunities, checkpoint, 7,036-character report). Local `.env` still named the retired `particle-ai/particle-1:free`, so those attempts failed over to `nvidia/nemotron-3.5-super-vl:free` |
+| 2026-12-15 | Team | SpeechGen | Free tier (free usage only) | Demo video voiceover: text-to-speech of the narration script | **Video production only**; not used by the agent at runtime and not part of the shipped product. No API keys, credentials or private profile data pasted into the service; only the narration text was submitted |
+| 2026-12-15 | Team | Higgsfield (Magi-2) | Free tier (account created to obtain free tokens) | Final animated graph shown at the end of the demo video | **Video production only**; not used by the agent at runtime. No API keys or private data uploaded; the graph is a generic illustration of the pipeline, not real user data |
 
 ## Rules
 

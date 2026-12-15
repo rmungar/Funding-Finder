@@ -8,6 +8,10 @@ AI-assisted build record, the human-judgment design, and the responsible-AI limi
 Everything here is verifiable from the repository or from the evidence file
 [`measurements/2026-12-12-usage.json`](measurements/2026-12-12-usage.json).
 
+The demo-video tools (text-to-speech and the closing animation) are declared
+separately in [§3.1](#31-demo-video-production-tools-not-runtime). They are **not**
+runtime dependencies of the agent.
+
 Related documents: [`README.md`](../../README.md) (documentation index, English),
 [`README.md`](README.md) (submission tracker, Spanish),
 [`ARCHITECTURE.md`](ARCHITECTURE.md), [`SETUP.md`](SETUP.md), [`../rag.md`](../rag.md),
@@ -98,9 +102,9 @@ in [`measurements/README.md`](measurements/README.md).
 
 ## 3. AI-assisted build declaration
 
-Every AI tool used to write code, prompts, tests, copy or documentation is declared
-below. The per-session log, with the verification notes for each session, is
-[`../ai_log.md`](../ai_log.md).
+Every AI tool used to write code, prompts, tests, copy or documentation, or to
+produce the demo video, is declared below. The per-session log, with the verification
+notes for each session, is [`../ai_log.md`](../ai_log.md).
 
 | Tool / model | Sessions | Tier | Role in the build |
 |---|---|---|---|
@@ -111,6 +115,22 @@ below. The per-session log, with the verification notes for each session, is
 documentation. All generated code was reviewed and executed locally; the verification
 commands and their results are recorded in the log and in [`SETUP.md`](SETUP.md). No AI
 tool listed here is a paid plan.
+
+### 3.1 Demo video production tools (not runtime)
+
+These tools produced assets for the submission video only. They are not imported
+anywhere in the repository, are never called by the agent, and judges need no account
+or key for them to test Funding Finder.
+
+| Tool | Model | Tier | Role in the video |
+|---|---|---|---|
+| SpeechGen | Text-to-speech service | Free usage only | Voiceover narration |
+| Higgsfield | Magi-2 | Free tier (account created to obtain free tokens) | Final animated graph |
+
+Both were used within their free allowance: no paid plan, no purchased credits and no
+payment method were needed. Only the narration text and a generic illustration of the
+pipeline were submitted; no API keys, credentials or real founder-profile data were
+sent to either service.
 
 ## 4. Human judgment section
 
