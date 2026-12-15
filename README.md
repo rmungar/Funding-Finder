@@ -55,6 +55,7 @@ snapshot of the published index.
 14. [Competition and Differentiation](#14-competition-and-differentiation)
 15. [Installation and Usage](#15-installation-and-usage)
 16. [License](#16-license)
+17. [MIA Tutor Documentation](#17-MIA-course-report-in-Spanish)
 
 ---
 
@@ -395,7 +396,7 @@ This project is licensed under the [MIT License](LICENSE.md).
 
 ---
 
-## MIA course report (Spanish, for the MIA tutor)
+## 17. MIA course report in Spanish
 
 The Spanish project report for the **MIA · 26–27 tutor** (*Proyecto 1: Un asistente para una empresa*, Option C — AI Agents for Founders Challenge, HETIC) is at:
 
