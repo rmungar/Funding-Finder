@@ -54,7 +54,7 @@ snapshot of the published index.
 13. [MVP Scope and Roadmap](#13-mvp-scope-and-roadmap)
 14. [Competition and Differentiation](#14-competition-and-differentiation)
 15. [Installation and Usage](#15-installation-and-usage)
-16. [Contributing and License](#16-contributing-and-license)
+16. [License](#16-license)
 
 ---
 
@@ -389,6 +389,16 @@ switches to Qwen3 on your own machine, and the deterministic RAG fallback runs
 without any key.
 
 
-## 16. Contributing and License
+## 16. License
 
-_Pending: contribution guide and license._
+This project is licensed under the [MIT License](LICENSE.md).
+
+---
+
+## MIA course report (Spanish, for the MIA tutor)
+
+The Spanish project report for the **MIA · 26–27 tutor** (*Proyecto 1: Un asistente para una empresa*, Option C — AI Agents for Founders Challenge, HETIC) is at:
+
+[`docs/documentation/INFORME_PROYECTO.md`](docs/documentation/INFORME_PROYECTO.md)
+
+It explains the agent's use of natural language processing, why it is useful and when it is feasible, which decisions remain in human hands, the architecture and technical details, the traces and evidence, and each team member's contribution.
