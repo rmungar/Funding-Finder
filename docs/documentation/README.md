@@ -82,13 +82,13 @@ accionable, en §7.
 | README raíz | `NEEDS REVIEW` | [`README.md`](../../README.md) | Integrante 1 | Revisar afirmaciones aspiracionales y enlazar los documentos nuevos. |
 | Diagrama de arquitectura (entrega) | `IN PROGRESS` | [`docs/documentation/ARCHITECTURE.md`](ARCHITECTURE.md) + [`diagrams/`](diagrams/) | Integrante 1 | PNG/SVG exportados (12 dic); falta subirlos a Devpost con leyenda legible. |
 | Página del proyecto (inglés) | `TODO` | — | Integrante 1 | Redactar problema, solución, cómo funciona y valor para el fundador. |
-| Video demo (máx. 3 min) | `TODO` | — | Integrante 1 | Guion, grabación y subida a YouTube/Vimeo; debe mostrar el checkpoint humano. Declarar SpeechGen (voz) y Higgsfield Magi-2 (grafo final) en la descripción del vídeo; ya están registrados en `docs/ai_log.md`. |
+| Video demo (máx. 3 min) | `TODO` | — | Integrante 1 | Guion, grabación y subida a YouTube/Vimeo; debe mostrar el checkpoint humano. Declarar SpeechGen (voz), Mubert (música) y Higgsfield Magi-2 (grafo final) en la descripción del vídeo; ya están registrados en `docs/ai_log.md`. |
 | Acceso para pruebas | `EXTERNAL` | Space de Hugging Face | Integrante 2 | Redesplegar el Space con la nueva UI (`app.py` + `agent/` + `src/rag/` + `requirements-space.txt`) y confirmar URL pública sin cuenta. |
 | Repositorio público | `NEEDS REVIEW` | repo de GitHub | Ambos | Confirmar que es público, sin secretos y con instrucciones que funcionan. |
 | Informe de tiempo ahorrado | `IN PROGRESS` | [`docs/documentation/measurements/`](measurements/) + documento del informe | Integrante 1 + Integrante 2 | “Después” medido (329,5 s); falta el “antes” manual con método y muestra. |
 | Sección de criterio humano | `NEEDS REVIEW` | [`docs/documentation/AI_DISCLOSURE.md` §4](AI_DISCLOSURE.md#4-human-judgment-section) | Integrante 1 | Texto final escrito; falta revisión de producto y ejemplos reales de decisiones. |
 | Sección de IA responsable | `NEEDS REVIEW` | [`docs/documentation/AI_DISCLOSURE.md` §5](AI_DISCLOSURE.md#5-responsible-ai-section) | Integrante 2 | Datos, privacidad, límites, sesgos y fallos escritos; faltan política de retención y revisión de sesgo. |
-| Registro de uso de IA | `NEEDS REVIEW` | [`docs/ai_log.md`](../ai_log.md) | Integrante 1 | Filas y fechas ordenadas (15 dic), incluidas las herramientas del vídeo (SpeechGen, Higgsfield Magi-2); falta la revisión final de que no falte ninguna herramienta. |
+| Registro de uso de IA | `NEEDS REVIEW` | [`docs/ai_log.md`](../ai_log.md) | Integrante 1 | Filas y fechas ordenadas (15 dic), incluidas las herramientas del vídeo (SpeechGen, Mubert, Higgsfield Magi-2); falta la revisión final de que no falte ninguna herramienta. |
 | Limpieza de secretos | `TODO` | repo + video | Integrante 2 | Escanear repo, historial reciente, capturas y video. |
 | Verificación de plan gratuito | `TODO` | — | Integrante 2 | Confirmar que todas las claves usadas en runtime son gratuitas o tienen límite de gasto cero. |
 

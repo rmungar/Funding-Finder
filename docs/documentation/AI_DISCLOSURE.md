@@ -8,8 +8,8 @@ AI-assisted build record, the human-judgment design, and the responsible-AI limi
 Everything here is verifiable from the repository or from the evidence file
 [`measurements/2026-12-12-usage.json`](measurements/2026-12-12-usage.json).
 
-The demo-video tools (text-to-speech and the closing animation) are declared
-separately in [§3.1](#31-demo-video-production-tools-not-runtime). They are **not**
+The demo-video tools (text-to-speech, background music and the closing animation) are
+declared separately in [§3.1](#31-demo-video-production-tools-not-runtime). They are **not**
 runtime dependencies of the agent.
 
 Related documents: [`README.md`](../../README.md) (documentation index, English),
@@ -126,11 +126,14 @@ or key for them to test Funding Finder.
 |---|---|---|---|
 | SpeechGen | Text-to-speech service | Free usage only | Voiceover narration |
 | Higgsfield | Magi-2 | Free tier (account created to obtain free tokens) | Final animated graph |
+| Mubert (`mubert.com/render`) | Music generation | Free tier (free renders, no payment method) | Background music, generated from a text prompt |
 
-Both were used within their free allowance: no paid plan, no purchased credits and no
-payment method were needed. Only the narration text and a generic illustration of the
-pipeline were submitted; no API keys, credentials or real founder-profile data were
-sent to either service.
+All three were used within their free allowance: no paid plan, no purchased credits and
+no payment method were needed. Only the narration text, a generic illustration of the
+pipeline and a generic music prompt were submitted; no API keys, credentials or real
+founder-profile data were sent to any of these services. The Mubert track is background
+music for the video, not an asset of the product, and the free plan's
+licence/attribution terms should be checked before publishing.
 
 ## 4. Human judgment section
 
