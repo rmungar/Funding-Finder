@@ -27,9 +27,7 @@ The index has been built more than once (an earlier local Qwen build and the pub
 remote-embedding index), so opportunity and chunk counts differ between documents. Do not
 mix them; the dated table is in
 [Index snapshots in `docs/rag.md`](docs/rag.md#index-snapshots).
-`python -m src.rag.cli stats` is the authority for the index on your machine, and
-[`filtros-desplegables-oportunidades.md`](filtros-desplegables-oportunidades.md) is a dated
-snapshot of the published index.
+`python -m src.rag.cli stats` is the authority for the index on your machine.
 
 > **Status note.** Sections 1–14 describe the product vision and may include intended
 > behaviour. For what the code actually implements, use the technical docs above. In
@@ -55,7 +53,7 @@ snapshot of the published index.
 14. [Competition and Differentiation](#14-competition-and-differentiation)
 15. [Installation and Usage](#15-installation-and-usage)
 16. [License](#16-license)
-17. [MIA Tutor Documentation](#17-MIA-course-report-in-Spanish)
+17. [MIA Tutor Documentation](#17-mia-course-report-in-spanish)
 
 ---
 

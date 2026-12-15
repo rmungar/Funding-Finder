@@ -173,9 +173,6 @@ must not be mixed:
 The chunk count depends on the chunker and the tokenizer, which is why the two
 builds differ. `python -m src.rag.cli stats` is the authority for the index on
 your machine; the published counts come from the current dataset/index build.
-The dropdown catalogue in
-[`filtros-desplegables-oportunidades.md`](../filtros-desplegables-oportunidades.md)
-is a dated snapshot of the published index.
 
 ### Index freshness
 
