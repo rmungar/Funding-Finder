@@ -30,8 +30,8 @@ for _name, _value in {
     "RAG_AGENT_ENABLED": "1",
     "RAG_EMBEDDING_BACKEND": "openrouter",
     "RAG_EMBEDDING_MODEL": "nvidia/nemotron-3.5-embed-1b:free",
-    "RAG_LLM_MODEL": "openrouter/meta/muse-ember-1.1:free",
-    "RAG_LLM_FALLBACK_MODEL": "openrouter/nvidia/nemotron-3.5-super-vl:free",
+    "RAG_LLM_MODEL": "meta/muse-ember-1.1:free",
+    "RAG_LLM_FALLBACK_MODEL": "nvidia/nemotron-3.5-super-vl:free",
     "RAG_LLM_MAX_TOKENS": "3000",
     "FUNDING_FINDER_RUNS_DIR": str(
         Path(tempfile.gettempdir()) / "funding-finder-runs"
