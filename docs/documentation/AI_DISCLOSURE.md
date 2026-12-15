@@ -126,10 +126,10 @@ or key for them to test Funding Finder.
 |---|---|---|---|
 | SpeechGen | Text-to-speech service | Free usage only | Voiceover narration |
 | Higgsfield | Magi-2 | Free tier (account created to obtain free tokens) | Final animated graph |
-| Mubert (`mubert.com/render`) | Music generation | Free tier (free renders, no payment method) | Background music, generated from a text prompt |
+| Mubert (`mubert.com/render`) | Music generation | Free tier (account created to obtain free renders) | Background music, generated from a text prompt |
 
-All three were used within their free allowance: no paid plan, no purchased credits and
-no payment method were needed. Only the narration text, a generic illustration of the
+All three were used on free accounts: no paid plan, no purchased credits and no
+payment method were needed. Only the narration text, a generic illustration of the
 pipeline and a generic music prompt were submitted; no API keys, credentials or real
 founder-profile data were sent to any of these services. The Mubert track is background
 music for the video, not an asset of the product, and the free plan's
