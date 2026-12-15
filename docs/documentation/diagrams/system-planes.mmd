@@ -1,17 +1,29 @@
+%%{init: {"flowchart": {"curve": "basis", "nodeSpacing": 56, "rankSpacing": 64}, "themeVariables": {"fontSize": "24px"}}}%%
 flowchart LR
-    subgraph Data["Data plane (batch, offline)"]
-        A["Public sources<br/>BDNS · EU · France"] --> B["Ingestion<br/>run_weekly.py · src/extraction"]
-        B --> C["DuckDB<br/>data/funding.duckdb"]
-        C --> D["dbt marts<br/>dim_opportunity"]
-        D --> E["Published parquet<br/>HF dataset"]
-        E --> F["RAG index build<br/>src/rag/ingest.py"]
+    subgraph DP["DATA PLANE — batch / offline"]
+        direction LR
+        A["Public sources<br/>BDNS · EU · France"]
+        B["Ingestion<br/>run_weekly.py + src/extraction"]
+        C["DuckDB<br/>funding.duckdb"]
+        D["dbt marts<br/>dim_opportunity"]
+        E["Published parquet<br/>Hugging Face"]
+        F["RAG index<br/>Chroma + BM25"]
+        A --> B --> C --> D --> E --> F
     end
 
-    subgraph Agent["Agent plane (runtime)"]
-        G["Founder profile"] --> H["Pipeline<br/>agent/pipeline.py"]
-        F --> H
-        H --> I["Human checkpoint<br/>checkpoint_1"]
-        I --> J["Report<br/>Markdown + JSON"]
+    subgraph AP["AGENT PLANE — runtime"]
+        direction LR
+        G["Founder profile"]
+        R["1 · RETRIEVE<br/>RAG search"]
+        X["2 · EXTRACT<br/>criteria + evidence"]
+        M["3 · MATCHING<br/>met / unclear / not_met"]
+        H["4 · checkpoint_1<br/>HUMAN REVIEW"]
+        DRAFT["5 · DRAFT<br/>shortlist assembly"]
+        EXPORT["6 · EXPORT<br/>Markdown + JSON"]
+        G --> R --> X --> M --> H --> DRAFT --> EXPORT
     end
 
-    F -.->|retrieved chunks| H
+    F -. "retrieved opportunities" .-> R
+
+    H -->|Accept · edit · reject · add · confirm| HSTATE["Append-only audit trail<br/>HumanDecision records"]
+    HSTATE -.-> DRAFT
