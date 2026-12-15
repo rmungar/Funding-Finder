@@ -152,11 +152,11 @@ Entregables principales:
 
 | Dato que falta | Para qué se necesita | Quién lo aporta | Dónde se registrará |
 |---|---|---|---|
-| Modelo real usado en la demo final | Divulgación de IA | Integrante 1 | `docs/documentation/AI_DISCLOSURE.md` §1 |
+| Modelo real usado en la demo final | Divulgación de IA | Integrante 1 | [`docs/documentation/AI_DISCLOSURE.md` — Runtime models and providers](AI_DISCLOSURE.md#1-runtime-models-and-providers) |
 | ID del modelo de Copilot usado en esta sesión | Divulgación de herramientas de IA | Integrante 2 | `docs/ai_log.md` |
-| Unidad de tiempo manual validada por una persona de prueba | Informe de tiempo ahorrado / IA responsable | Ambos | [`TIME_SAVED.md`](TIME_SAVED.md) §2.1 y §6 |
-| Licencias y cadencia de las fuentes | IA responsable | Integrante 1 | `docs/documentation/AI_DISCLOSURE.md` §5.1 |
-| Política de retención del proveedor | Privacidad | Integrante 2 | `docs/documentation/AI_DISCLOSURE.md` §5.2 |
+| Unidad de tiempo manual validada por una persona de prueba | Informe de tiempo ahorrado / IA responsable | Ambos | [`TIME_SAVED.md`](TIME_SAVED.md) ([The same task at three levels of effort](TIME_SAVED.md#21-the-same-task-at-three-levels-of-effort) y [Assumptions and what would change the number](TIME_SAVED.md#6-assumptions-and-what-would-change-the-number)) |
+| Licencias y cadencia de las fuentes | IA responsable | Integrante 1 | [`docs/documentation/AI_DISCLOSURE.md` — Data used](AI_DISCLOSURE.md#51-data-used) |
+| Política de retención del proveedor | Privacidad | Integrante 2 | [`docs/documentation/AI_DISCLOSURE.md` — Privacy](AI_DISCLOSURE.md#52-privacy) |
 | URL pública del Space y su secreto de modelo | Acceso para pruebas | Integrante 2 | Devpost + README |
 
 ---
@@ -210,7 +210,7 @@ Entregables principales:
 - [x] Auditoría formal de sesgos documentada en [`BIAS_AUDIT.md`](BIAS_AUDIT.md).
 - [ ] Privacidad y retención de datos documentadas.
 - [ ] Sin claves, tokens ni perfiles privados en repo, docs, capturas o video.
-- [ ] Envío realizado antes del 18 de diciembre de 2026, 17:00 CET.
+- [x] Envío realizado antes del 18 de diciembre de 2026, 17:00 CET (página de Devpost publicada el 15 dic 2026).
 
 ---
 
