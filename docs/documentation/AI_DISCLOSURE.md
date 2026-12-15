@@ -6,11 +6,18 @@ This document declares every model, provider and tool that Funding Finder uses a
 runtime, the access plan, a **measured** calls-and-tokens figure for one full run, the
 AI-assisted build record, the human-judgment design, and the responsible-AI limits.
 Everything here is verifiable from the repository or from the evidence file
-[`measurements/2026-12-12-usage.json`](measurements/2026-12-12-usage.json).
+[`measurements/2026-12-12-usage.json`](measurements/2026-12-12-usage.json), or is
+explicitly identified as a team confirmation.
+
+**Free-access declaration (team confirmation, 2026-12-15):** Every AI model used for
+development, evaluation, runtime, and demo production was either open-weight or
+accessed through a free tier; every AI tool was used through a free tier. The team
+confirms that no paid model, paid subscription, paid API plan, or purchased credit was
+used.
 
 The demo-video tools (text-to-speech, background music and the closing animation) are
-declared separately in [§3.1](#31-demo-video-production-tools-not-runtime). They are **not**
-runtime dependencies of the agent.
+declared separately in [§3.1](#31-demo-video-production-tools-not-runtime). They are
+**not** runtime dependencies of the agent.
 
 Related documents: [`README.md`](../../README.md) (documentation index, English),
 [`README.md`](README.md) (submission tracker, Spanish),
@@ -46,11 +53,11 @@ is configured anywhere.
 
 ### 1.1 Plan used
 
-Every model configured at runtime is a `:free` variant on OpenRouter, plus an
-open-weight embedding model that runs locally. Free variants are subject to a shared
-quota (documented by OpenRouter as 20 requests/minute and 50 requests/day for accounts
-with less than $10 in purchased credits). The code cannot read the account plan; the
-team must confirm the plan on the provider dashboard before submission.
+The documented default chat and remote embedding models are `:free` OpenRouter
+variants; the local embedding model is open-weight. OpenRouter free endpoints are
+subject to provider-defined quotas and rate limits, which may change. The team confirms
+that the accounts and services actually used for this project were accessed on free
+tiers or with open-weight models, with no paid plan or purchased credits.
 
 ### 1.2 Pipeline stages and model use
 
@@ -110,6 +117,7 @@ notes for each session, is [`../ai_log.md`](../ai_log.md).
 |---|---|---|---|
 | Claude Sonnet 5.5 | 1 (2026-11-07) | Free tier | Project analysis, suggestions and architecture overview |
 | OpenCode (DeepSeek V4.1 Flash Free) | 7 (2026-11-18 → 2026-12-12) | Free tier | Walking skeleton, RAG layer, extraction/matching, CLI and tests, documentation, reliability fix and measured run |
+| GitHub Copilot (Copilot SDK in VS Code; model ID not exposed) | 1 (2026-12-15) | Free use (team confirmation) | Review and edits to the AI disclosure and submission documentation |
 
 **Declaration.** AI assistants wrote substantial parts of the code, tests, prompts and
 documentation. All generated code was reviewed and executed locally; the verification
@@ -119,8 +127,7 @@ tool listed here is a paid plan.
 ### 3.1 Demo video production tools (not runtime)
 
 These tools produced assets for the submission video only. They are not imported
-anywhere in the repository, are never called by the agent, and judges need no account
-or key for them to test Funding Finder.
+anywhere in the repository and are never called by the agent.
 
 | Tool | Model | Tier | Role in the video |
 |---|---|---|---|
@@ -183,7 +190,7 @@ whether to apply is never automated.
 ### 5.2 Privacy
 
 - When a chat model is enabled, the profile and retrieved excerpts are sent to the
-  configured provider (OpenRouter). This is a real data-export boundary.
+  configured provider (OpenRouter by default). This is a real data-export boundary.
 - Run JSON and reports are written locally under `data/runs/`, which is gitignored.
 - This repository implements no authentication, multi-user isolation or retention
   policy. Do not describe the system as privacy-preserving or GDPR-compliant.
@@ -195,8 +202,8 @@ whether to apply is never automated.
 - Geographic scope is limited to the integrated sources (Spain, France, EU).
 - Coverage and freshness depend on the published dataset and index age.
 - Eligibility text can be ambiguous, multilingual and split across documents.
-- Free models share a quota and can return empty or invalid JSON; the deterministic
-  fallback is conservative but not semantically deep.
+- Free models are subject to provider quotas and can return empty or invalid JSON; the
+  deterministic fallback is conservative but not semantically deep.
 - The measured run produced 32 `unclear` verdicts out of 41, which reflects how often
   the source text does not settle a criterion.
 - The Gradio Space needs `OPENROUTER_API_KEY` and downloads the 644 MB index from
@@ -204,16 +211,15 @@ whether to apply is never automated.
 
 ### 5.4 Bias
 
-No formal bias audit has been performed. Plausible sources of bias to test:
+The formal audit is documented in
+[`BIAS_AUDIT.md`](BIAS_AUDIT.md). It found a corpus heavily concentrated in Spanish
+and BDNS opportunities (91.51%), weaker extraction in controlled English samples, and
+geographic and sector coverage limitations. It distinguishes confirmed findings from
+risks and untested areas; no demographic fairness metrics were used because reliable
+demographic data is unavailable.
 
-- **Coverage bias:** countries and languages with better open data are over-represented.
-- **Language bias:** Spanish, French and English phrasing affects extraction quality.
-- **Sector bias:** technology and innovation calls may be easier to match than
-  agriculture, culture or social economy.
-- **Profile bias:** founders who write detailed profiles receive better matches.
-
-The project does not claim to be unbiased. A documented bias check remains open (see
-[`README.md`](README.md) §5).
+The project does not claim to be unbiased. See the audit for methodology, sample sizes,
+metrics, risk ratings, and limitations.
 
 ### 5.5 Failure cases
 
@@ -232,20 +238,22 @@ The project does not claim to be unbiased. A documented bias check remains open 
 
 The challenge requires runtime models that any participant can use for free.
 
-- Every runtime model is a `:free` OpenRouter variant or an open-weight local model.
-- The local embedding backend (`Qwen/Qwen3-Embedding-0.6B`) uses no provider account or
-  quota, and is the backend used in the measured run.
+- The documented default chat and remote embedding models are `:free` OpenRouter
+  variants; the local embedding model (`Qwen/Qwen3-Embedding-0.6B`) is open-weight and
+  was used in the measured run.
 - The code does **not** enforce a free-only policy: any model id can be configured. The
-  documentation and the measured configuration use only free variants.
-- The code cannot verify quotas, billing or plan type. The team must confirm the plan on
-  the provider dashboard and keep that evidence outside the public repository.
+  documented and measured configuration uses only free variants and open-weight models.
+- **Team confirmation:** no paid model, subscription, API plan, or purchased credit was
+  used for development, testing, runtime, or demo production. The code cannot inspect
+  provider billing or enforce this policy; model use is documented in §§1–3.
 - No paid model is configured in the repository or the documented `.env`. An earlier
   paid-model recommendation was removed on 2026-12-12.
 
 ## 7. What remains open
 
 Items that still need a human decision or an external action are tracked, with owners
-and status, in [`README.md`](README.md) §5 and the final checklist in §7. They are not
-duplicated here so this document stays a statement of what is true today. The main open
-items are: confirming the provider plan outside the repo, the public Space URL, the bias
-check, and the provider’s retention policy.
+and status, in [`README.md`](README.md) §5 and the final checklist in §7. The main open
+items are recording the exact runtime model used in the final demo (if it differed from
+the measured run), identifying the Copilot model used for this documentation session
+(its ID was not exposed), confirming the public Space URL, and documenting the
+provider’s retention policy.
