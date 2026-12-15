@@ -89,7 +89,7 @@ accionable, en §7.
 | Acceso para pruebas | `EXTERNAL` | Space de Hugging Face | Integrante 2 | Redesplegar el Space con la nueva UI (`app.py` + `agent/` + `src/rag/` + `requirements-space.txt`) y confirmar URL pública sin cuenta. |
 | Repositorio público | `NEEDS REVIEW` | repo de GitHub | Ambos | Confirmar que es público, sin secretos y con instrucciones que funcionan. |
 | Informe de tiempo ahorrado | `NEEDS REVIEW` | [`TIME_SAVED.md`](TIME_SAVED.md) + [`measurements/`](measurements/) | Integrante 1 + Integrante 2 | Borrador completo (15 dic): “después” medido y “antes” por desglose de pasos con supuestos explícitos y sensibilidad (±30 %). Falta que Integrante 1 valide los tiempos unitarios y que se confirme la cifra con una persona de prueba. |
-| Sección de criterio humano | `NEEDS REVIEW` | [`docs/documentation/AI_DISCLOSURE.md` §4](AI_DISCLOSURE.md#4-human-judgment-section) | Integrante 1 | Texto final escrito; falta revisión de producto y ejemplos reales de decisiones. |
+| Sección de criterio humano | `NEEDS REVIEW` | [`docs/documentation/AI_DISCLOSURE.md` §4](AI_DISCLOSURE.md#4-human-judgment-section) · [`HUMAN_JUDGMENT_EVIDENCE.md`](HUMAN_JUDGMENT_EVIDENCE.md) | Integrante 1 | Archivo de evidencias finalizado con caso real de `reject` en el vídeo demo (01:12–01:22, con rationale y reporte generado). Quedan revisión final de producto y, opcionalmente, publicar el JSON del run o un caso `edit`/`add`; el vídeo además revela que el rationale se conserva entre oportunidades. |
 | Sección de IA responsable | `NEEDS REVIEW` | [`docs/documentation/AI_DISCLOSURE.md` §5](AI_DISCLOSURE.md#5-responsible-ai-section) | Integrante 2 | Datos, privacidad, límites y fallos escritos; auditoría de sesgos publicada; falta revisar retención del proveedor. |
 | Registro de uso de IA | `NEEDS REVIEW` | [`docs/ai_log.md`](../ai_log.md) | Integrante 1 | Filas y fechas ordenadas (15 dic), incluidas las herramientas del vídeo (SpeechGen, Mubert, Higgsfield Magi-2); falta la revisión final de que no falte ninguna herramienta. |
 | Limpieza de secretos | `TODO` | repo + video | Integrante 2 | Escanear repo, historial reciente, capturas y video. |
@@ -164,7 +164,7 @@ Entregables principales:
 | Criterio | Peso | Evidencia actual | Riesgo / qué falta |
 |---|---:|---|---|
 | Valor de negocio y tiempo ahorrado | 25% | El agente automatiza búsqueda, extracción y checklist; una ejecución completa está medida (329,5 s, 26 peticiones, 106.461 tokens) y el ahorro está calculado en [`TIME_SAVED.md`](TIME_SAVED.md) (381 min → 17,5 min, 95,4 %). | **Bajo:** el “antes” es una estimación por desglose de pasos, con sensibilidad declarada; falta que una persona de prueba valide los tiempos unitarios. |
-| Criterio humano | 20% | Checkpoint real con 5 acciones, decisiones persistidas y reglas que impiden afirmar elegibilidad. | **Medio:** el CLI auto-confirma por defecto; hay que demostrar en el video una revisión humana real. |
+| Criterio humano | 20% | Checkpoint real con 5 acciones, decisiones persistidas, reglas que impiden afirmar elegibilidad y vídeo demo con un `reject` humano real con rationale (01:12–01:22, [`HUMAN_JUDGMENT_EVIDENCE.md`](HUMAN_JUDGMENT_EVIDENCE.md)). | **Bajo:** el vídeo ya muestra una revisión humana real; el CLI sigue auto-confirmando por defecto en ejecuciones headless. Conviene corregir que el rationale se conserva entre oportunidades y, si da tiempo, añadir un caso `edit` o `add`. |
 | Diseño y fiabilidad del agente | 20% | Pipeline explícito, estados guardados, fallbacks, tests (85) y smoke test. | **Medio:** el bug de importación de `agent/llm.py` ya está corregido; suite (85) y smoke test en verde (12 dic). Falta probar el Space. |
 | Frugalidad y acceso | 15% | Uso gratuito/open-weight confirmado por el equipo; cachés, matching por lotes y embeddings locales opcionales. | **Medio:** el código permite configurar cualquier modelo; la política de uso gratuito depende de la configuración operativa. |
 | Experiencia de usuario | 10% | CLI clara y UI de Gradio que ejecuta el mismo agente, con checkpoint y veredictos por criterio. | **Medio:** falta redesplegar el Space con `app.py` + `agent/` + `src/rag/` y probarlo como juez. |
@@ -191,7 +191,7 @@ Entregables principales:
 - [ ] Página del proyecto en inglés, con problema, solución y valor.
 - [ ] Video de máximo 3 minutos subido a YouTube o Vimeo.
 - [ ] El video muestra una ejecución completa y el checkpoint humano.
-- [ ] El video muestra una persona editando o rechazando algo, no solo pulsando “OK”.
+- [x] El video muestra una persona rechazando algo con un motivo, no solo pulsando “OK” (vídeo demo 01:12–01:14; ver [`HUMAN_JUDGMENT_EVIDENCE.md`](HUMAN_JUDGMENT_EVIDENCE.md)).
 - [ ] El enlace de pruebas funciona sin cuenta y sin clave propia del juez.
 - [ ] El repositorio es público y las instrucciones funcionan.
 - [ ] El Space redesplegado con la UI del agente responde con el índice real.
@@ -217,6 +217,7 @@ Entregables principales:
 - [Arquitectura](ARCHITECTURE.md)
 - [Instalación y uso](SETUP.md)
 - [Divulgación de IA y IA responsable](AI_DISCLOSURE.md)
+- [Evidencia de criterio humano](HUMAN_JUDGMENT_EVIDENCE.md)
 - [Informe de tiempo ahorrado](TIME_SAVED.md)
 - [Capa RAG](../rag.md)
 - [Registro de uso de IA](../ai_log.md)
