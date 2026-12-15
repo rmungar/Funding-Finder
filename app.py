@@ -210,6 +210,11 @@ def confirm_human_review(lang, state, decisions):
     return report, view.progress(state, decisions)
 
 
+def clear_review_rationale(_opportunity):
+    """Clear the rationale whenever the selected opportunity changes."""
+    return gr.update(value="")
+
+
 # Chat tab: unchanged --------------------------------------------------------
 
 
@@ -524,11 +529,17 @@ def build_ui():
                         review_rationale,
                     ],
                     outputs=[decisions, review_status_text],
+                    
                 )
                 review_confirm_button.click(
                     confirm_human_review,
                     inputs=[lang, review_state, decisions],
                     outputs=[review_report, review_status_text],
+                )
+                review_opportunity.change(
+                    clear_review_rationale,
+                    inputs=[review_opportunity],
+                    outputs=[review_rationale],
                 )
             with gr.Tab("Chat"):
                 with gr.Row():
