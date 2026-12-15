@@ -1,10 +1,13 @@
 # Funding Finder — Informe del proyecto
 
-**Asignatura:** MIA · 26–27 — Proyecto 1: Un asistente para una empresa
-**Opción elegida:** C — *AI Agents for Founders Challenge* (HETIC, París)
-**Equipo:** Raúl Muñoz, Carlos Fraidias, Eduardo Sumarriva y Eloy Ruiz
-**Repositorio:** <https://github.com/rmungar/Funding-Finder>
-**Fecha del informe:** 14 de diciembre de 2026
+**Asignatura:** MIA · 26–27 — Proyecto 1: Un asistente para una empresa<br>
+**Opción elegida:** C — *AI Agents for Founders Challenge* (HETIC, París)<br>
+**Equipo:** Raúl Muñoz, Carlos Fraidias, Eduardo Sumariva y Eloy Ruiz<br>
+**Repositorio:** <https://github.com/rmungar/Funding-Finder><br>
+**Agente desplegado:** <https://huggingface.co/spaces/carlosfr05/Funding_Finder><br>
+**Vídeo de funcionamiento:** <https://youtu.be/tq4lZwoIO9w><br>
+**Página del proyecto (Devpost):** <https://devpost.com/software/funding-finder><br>
+**Fecha del informe:** 15 de diciembre de 2026
 
 > Este documento es el entregable en castellano para la asignatura. Explica qué uso
 > hace el agente del procesamiento del lenguaje natural, por qué es útil en el caso
@@ -56,13 +59,13 @@ embeddings de pesos abiertos que puede ejecutarse en local.
 
 | Requisito | Cómo se cumple | Dónde se demuestra |
 |---|---|---|
-| Ahorrar tiempo a quien emprende en una tarea concreta | Lista corta + checklist de elegibilidad con evidencia, a partir de un perfil | §2 y §4 |
-| Mantener a una persona al cargo de las decisiones | `checkpoint_1` con `accept` / `edit` / `reject` / `add` / `confirm`; la solicitud no se automatiza | §5 y §6.3 |
-| Usar solo modelos gratuitos | Variantes `:free` y embeddings de pesos abiertos; fallback sin modelo | §7.1 y §9 |
-| Declarar el uso de IA para programar | Registro de herramientas y sesiones | §9.2 y [`AI_DISCLOSURE.md`](AI_DISCLOSURE.md) |
+| Ahorrar tiempo a quien emprende en una tarea concreta | Lista corta + checklist de elegibilidad con evidencia, a partir de un perfil | [El problema y la tarea concreta](#2-el-problema-y-la-tarea-concreta) y [utilidad y factibilidad](#4-por-qué-es-útil-y-cuándo-es-factible-criterio-3d) |
+| Mantener a una persona al cargo de las decisiones | `checkpoint_1` con `accept` / `edit` / `reject` / `add` / `confirm`; la solicitud no se automatiza | [Decisiones humanas](#5-decisiones-que-quedan-en-manos-de-una-persona) y [punto de control humano](#63-punto-de-control-humano) |
+| Usar solo modelos gratuitos | Variantes `:free` y embeddings de pesos abiertos; fallback sin modelo | [Modelos y proveedores](#71-modelos-y-proveedores) y [modelos gratuitos](#9-modelos-gratuitos-y-uso-declarado-de-ia) |
+| Declarar el uso de IA para programar | Registro de herramientas y sesiones | [Uso de IA para construir el proyecto](#92-uso-de-ia-para-construir-el-proyecto) y [`AI_DISCLOSURE.md`](AI_DISCLOSURE.md) |
 | Documento en castellano con PLN, utilidad, arquitectura y detalles técnicos | Este informe | Todo el documento |
 | Contribución de cada miembro | Tabla y detalle individual por persona | Sección 11 |
-| Versión funcional, vídeo y envío | Interfaz Gradio, CLI y Space; vídeo y Devpost pendientes de cerrar | §7.3, §7.5 y §12 |
+| Versión funcional, vídeo y envío | Interfaz Gradio, CLI y Space público; vídeo de 2:10 publicado y página de Devpost | [Interfaz](#73-interfaz), [despliegue](#75-despliegue) y [enlaces de entrega](#12-enlaces-de-entrega) |
 
 ---
 
@@ -87,18 +90,29 @@ El coste no es solo el tiempo: una lectura incorrecta puede hacer que una person
 dedique semanas a preparar una solicitud que no era elegible, o que descarte una ayuda
 que sí lo era.
 
+Los datos que alimentan el corpus se construyen en [`run_weekly.py`](../../run_weekly.py),
+los conectores de [`src/extraction/`](../../src/extraction/) y los modelos de
+[`src/dbt/`](../../src/dbt/); la capa de recuperación vive en [`src/rag/`](../../src/rag/).
+
 ### 2.2 La tarea que resuelve el agente
 
 Dado un perfil de proyecto (descripción libre, país, sector, etapa, tipo de
 financiación y presupuesto), el agente:
 
-1. **Recupera** convocatorias relevantes del índice documental.
+1. **Recupera** convocatorias relevantes del índice documental
+   ([`src/rag/retriever.py`](../../src/rag/retriever.py),
+   [`agent/rag_bridge.py`](../../agent/rag_bridge.py)).
 2. **Extrae** de cada convocatoria sus criterios de elegibilidad, documentación,
-   plazo e importe, con evidencia textual.
-3. **Compara** cada criterio con el perfil y asigna `met`, `unclear` o `not_met`.
-4. **Se detiene** en un punto de control humano.
+   plazo e importe, con evidencia textual ([`agent/extraction.py`](../../agent/extraction.py),
+   [`agent/prompts.py`](../../agent/prompts.py)).
+3. **Compara** cada criterio con el perfil y asigna `met`, `unclear` o `not_met`
+   ([`agent/matching.py`](../../agent/matching.py)).
+4. **Se detiene** en un punto de control humano (`checkpoint_1_step` en
+   [`agent/pipeline.py`](../../agent/pipeline.py)).
 5. **Genera** un informe en Markdown y JSON con la lista corta, las checklists y las
-   decisiones tomadas.
+   decisiones tomadas (`draft_step` y `export_step` en
+   [`agent/pipeline.py`](../../agent/pipeline.py); estado serializable en
+   [`agent/state.py`](../../agent/state.py)).
 
 Es, por tanto, una tarea acotada y medible: *pasar de «tengo una descripción de mi
 proyecto» a «tengo una lista razonada de convocatorias que merece la pena leer, con
@@ -234,13 +248,13 @@ con evidencia y expresar la duda** en lugar de dar una respuesta binaria falsa.
 
 ### 4.1 Por qué el PLN es útil en este caso
 
-| Tarea | Sin PLN | Con el agente |
-|---|---|---|
-| Encontrar convocatorias | Búsqueda manual en varios portales, por palabras clave | Recuperación semántica + léxica sobre un corpus normalizado |
-| Leer requisitos | Lectura completa de cada PDF/HTML | Extracción de criterios con cita textual |
-| Comparar con el perfil | Juicio humano repetido para cada convocatoria | Comparación criterio a criterio con tres veredictos |
-| Detectar dudas | Fácil pasar por alto una condición ambigua | `unclear` explícito y razón de la duda |
-| Documentar la decisión | Notas dispersas | Informe Markdown/JSON con evidencia y decisiones humanas |
+| Tarea | Sin PLN | Con el agente | Archivos en el proyecto |
+|---|---|---|---|
+| Encontrar convocatorias | Búsqueda manual en varios portales, por palabras clave | Recuperación semántica + léxica sobre un corpus normalizado | [`src/rag/retriever.py`](../../src/rag/retriever.py), [`src/rag/service.py`](../../src/rag/service.py) |
+| Leer requisitos | Lectura completa de cada PDF/HTML | Extracción de criterios con cita textual | [`agent/extraction.py`](../../agent/extraction.py), [`agent/prompts.py`](../../agent/prompts.py) |
+| Comparar con el perfil | Juicio humano repetido para cada convocatoria | Comparación criterio a criterio con tres veredictos | [`agent/matching.py`](../../agent/matching.py) |
+| Detectar dudas | Fácil pasar por alto una condición ambigua | `unclear` explícito y razón de la duda | [`agent/matching.py`](../../agent/matching.py), [`ui/agent_view.py`](../../ui/agent_view.py) |
+| Documentar la decisión | Notas dispersas | Informe Markdown/JSON con evidencia y decisiones humanas | [`agent/pipeline.py`](../../agent/pipeline.py), [`agent/state.py`](../../agent/state.py) |
 
 El valor no está en «escribir texto bonito», sino en **reducir el trabajo de lectura y
 búsqueda** y en **hacer explícita la incertidumbre**. Eso encaja con el objetivo del
@@ -251,32 +265,54 @@ reto: ahorrar tiempo en una tarea concreta y dejar el criterio a la persona.
 El caso es adecuado porque se cumplen estas condiciones:
 
 1. **Hay un corpus digital y accesible**: BDNS (España), *EU Funding & Tenders* y un
-   conjunto de ayudas francesas. Sin datos públicos no habría RAG posible.
+   conjunto de ayudas francesas. Sin datos públicos no habría RAG posible. La ingesta
+   está en [`run_weekly.py`](../../run_weekly.py), [`src/extraction/`](../../src/extraction/)
+   y [`src/dbt/`](../../src/dbt/); la descarga y normalización del parquet publicado,
+   en [`src/rag/dataset.py`](../../src/rag/dataset.py). La guía del corpus está en
+   [`docs/rag.md`](../rag.md).
 2. **El volumen justifica automatizar**: miles de convocatorias; una persona no puede
-   leerlas todas.
+   leerlas todas. El identificador del dataset publicado se configura en
+   [`src/rag/config.py`](../../src/rag/config.py) (`DEFAULT_DATASET_ID`).
 3. **La tarea tiene una estructura repetible**: recuperar → extraer → comparar →
-   revisar. No es una decisión creativa abierta.
+   revisar. No es una decisión creativa abierta. El orden de pasos está definido en
+   [`agent/pipeline.py`](../../agent/pipeline.py) (`STEP_ORDER`).
 4. **El coste de un error es controlable si hay revisión humana**: el agente no envía
-   solicitudes ni promete financiación; solo prepara una lectura.
+   solicitudes ni promete financiación; solo prepara una lectura. La pausa está en
+   `checkpoint_1_step` de [`agent/pipeline.py`](../../agent/pipeline.py) y el panel de
+   revisión en [`app.py`](../../app.py) y [`ui/agent_view.py`](../../ui/agent_view.py).
 5. **Se puede exigir evidencia**: cada criterio debe citar el texto fuente, lo que
-   permite auditar la salida.
+   permite auditar la salida. El campo `Criterion.evidence` y `Criterion.source_url`
+   están en [`agent/state.py`](../../agent/state.py), y los guardarraíles en
+   [`agent/matching.py`](../../agent/matching.py) y [`agent/prompts.py`](../../agent/prompts.py).
 6. **Los modelos gratuitos son suficientes**: la tarea no requiere un modelo de
-   frontera; requiere instrucciones claras, JSON validado y buenos guardarraíles.
+   frontera; requiere instrucciones claras, JSON validado y buenos guardarraíles. La
+   configuración por defecto está en [`.env.example`](../../.env.example) y
+   [`src/rag/config.py`](../../src/rag/config.py), y el uso declarado en
+   [`AI_DISCLOSURE.md`](AI_DISCLOSURE.md).
 
 ### 4.3 Cuándo **no** sería factible o conveniente
 
 También conviene explicar los límites, porque forman parte del criterio 3d:
 
 - Si no existiera una fuente pública fiable y actualizada, el agente produciría una
-  lista de convocatorias inventadas o caducadas.
+  lista de convocatorias inventadas o caducadas. Los conectores y su caducidad están en
+  [`src/extraction/`](../../src/extraction/) y el estado de frescura en
+  [`src/rag/config.py`](../../src/rag/config.py).
 - Si la decisión exigiera interpretación legal vinculante, un modelo de lenguaje no
-  debería sustituir a una persona cualificada.
+  debería sustituir a una persona cualificada. El aviso está en
+  [`AI_DISCLOSURE.md`](AI_DISCLOSURE.md) y en el informe que genera
+  [`agent/pipeline.py`](../../agent/pipeline.py).
 - Si la tarea requiriera tiempo real o interacción con un registro oficial, haría falta
-  una integración y un control de acceso que este proyecto no tiene.
+  una integración y un control de acceso que este proyecto no tiene; el pipeline actual
+  termina en `export_step` ([`agent/pipeline.py`](../../agent/pipeline.py)) y no incluye
+  herramientas de envío.
 - Si el idioma o el formato de las convocatorias no estuviera cubierto por el corpus,
   la recuperación sería engañosa: devolvería resultados con apariencia de relevancia.
+  Los límites de cobertura están documentados en [`BIAS_AUDIT.md`](BIAS_AUDIT.md) y
+  [`docs/rag.md`](../rag.md).
 - Si se usara sin punto de control humano, el riesgo de un `met` erróneo sería
-  inaceptable.
+  inaceptable. La confirmación obligatoria por oportunidad está en [`app.py`](../../app.py)
+  y [`ui/agent_view.py`](../../ui/agent_view.py) (`missing` y `confirm_human_review`).
 
 ---
 
@@ -295,25 +331,49 @@ explícitamente ambas responsabilidades.
 | Cómo redactar la solicitud | No la redacta | La prepara y la revisa |
 | Interpretación legal | No la da | Consulta las bases o a un profesional |
 
-En la interfaz, el punto de control (`checkpoint_1`) permite cinco acciones:
-`accept`, `edit`, `reject`, `add` y `confirm`. Las decisiones se guardan de forma
-**append-only** en el estado de la ejecución y se reproducen en el informe. La
-ejecución queda en `waiting_for_human` hasta que existen decisiones; no hay forma de
-saltarse el control desde la interfaz de producto (el CLI tiene un modo de
-auto-confirmación para pruebas, que no es el flujo previsto para la demo).
+En el proyecto, esta separación se implementa en [`agent/state.py`](../../agent/state.py)
+(`RunState`, `HumanDecision`, `DecisionAction`), [`agent/pipeline.py`](../../agent/pipeline.py)
+(`checkpoint_1_step`, `submit_human_decisions`), [`app.py`](../../app.py)
+(`record_review`, `confirm_human_review`) y [`ui/agent_view.py`](../../ui/agent_view.py)
+(`record`, `missing`, `progress`, `decisions`). La CLI equivalente está en
+[`agent/cli.py`](../../agent/cli.py), y la evidencia de una revisión humana real en
+[`HUMAN_JUDGMENT_EVIDENCE.md`](HUMAN_JUDGMENT_EVIDENCE.md).
+
+El modelo de estado define el punto de control (`checkpoint_1`) con cinco acciones
+posibles: `accept`, `edit`, `reject`, `add` y `confirm` (`DecisionAction` en
+[`agent/state.py`](../../agent/state.py)). El panel de la interfaz
+([`app.py`](../../app.py) y [`ui/agent_view.py`](../../ui/agent_view.py)) ofrece
+`accept`, `edit` y `reject` por oportunidad, y una confirmación final que convierte la
+revisión en `HumanDecision`. Las decisiones se guardan de forma **append-only** en el
+estado de la ejecución (`human_decisions` y `add_decisions` en
+[`agent/state.py`](../../agent/state.py)) y se reproducen en el informe
+([`agent/pipeline.py`](../../agent/pipeline.py)). La ejecución queda en
+`waiting_for_human` hasta que existen decisiones para `checkpoint_1`
+(`checkpoint_1_step` en [`agent/pipeline.py`](../../agent/pipeline.py)); no hay forma de
+saltarse el control desde la interfaz de producto. La CLI
+([`agent/cli.py`](../../agent/cli.py)) tiene `--pause` para detenerse y `_confirm_all`
+como modo de auto-confirmación para pruebas, que no es el flujo previsto para la demo.
 
 ### 5.1 Guardarraíles que no dependen del modelo
 
 1. **Sin evidencia no hay `met`**: si el modelo afirma `met` sin cita o sin dato en el
-   perfil, el código lo degrada a `unclear`.
+   perfil, el código lo degrada a `unclear`. Está implementado en
+   [`agent/matching.py`](../../agent/matching.py) (`_guard_llm_matches`).
 2. **`not_met` exige contradicción explícita**; la ambigüedad se queda en `unclear`.
-3. **Cada criterio conserva su cita y su URL**.
+   La regla está en [`agent/matching.py`](../../agent/matching.py).
+3. **Cada criterio conserva su cita y su URL**: `Criterion.evidence` y
+   `Criterion.source_url` en [`agent/state.py`](../../agent/state.py); el pipeline
+   rellena la URL desde la oportunidad en [`agent/pipeline.py`](../../agent/pipeline.py).
 4. **Fallback determinista** si no hay modelo: el sistema sigue funcionando con reglas
-   conservadoras.
+   conservadoras en [`agent/extraction.py`](../../agent/extraction.py) y
+   [`agent/matching.py`](../../agent/matching.py).
 5. **Aviso fijo en el informe**: es una ayuda de lectura, no una decisión de
-   elegibilidad.
+   elegibilidad; se añade al Markdown en [`agent/pipeline.py`](../../agent/pipeline.py)
+   (`_render_markdown`).
 6. **Datos de demostración etiquetados**: las oportunidades sintéticas se marcan como
-   tales y no deben usarse para decidir.
+   tales (`Opportunity.is_mock` en [`agent/state.py`](../../agent/state.py)) y el aviso
+   de datos de demostración está en [`agent/pipeline.py`](../../agent/pipeline.py)
+   (`MOCK_NOTICE`). No deben usarse para decidir.
 
 ---
 
@@ -397,6 +457,23 @@ sequenceDiagram
     A-->>P: informe Markdown + JSON
 ```
 
+El punto de control está implementado en `checkpoint_1_step` de
+[`agent/pipeline.py`](../../agent/pipeline.py), que deja `state.status =
+"waiting_for_human"` mientras no haya decisiones para `checkpoint_1`.
+[`agent/state.py`](../../agent/state.py) define `RunState`, `HumanDecision`,
+`DecisionAction` y el registro append-only `human_decisions` con `add_decisions` y
+`decisions_for`. En la interfaz, [`app.py`](../../app.py) conecta el panel con
+`record_review` y `confirm_human_review`, que usan `record`, `missing`, `progress` y
+`decisions` de [`ui/agent_view.py`](../../ui/agent_view.py); la confirmación final llama
+a `submit_human_decisions` en [`agent/pipeline.py`](../../agent/pipeline.py) y reanuda
+el pipeline. `clear_review_rationale` en [`app.py`](../../app.py) limpia la justificación
+al cambiar de oportunidad. La CLI [`agent/cli.py`](../../agent/cli.py) expone `--pause`
+y `_confirm_all` (solo para ejecuciones headless de prueba). La evidencia de una
+revisión real en la interfaz está en
+[`HUMAN_JUDGMENT_EVIDENCE.md`](HUMAN_JUDGMENT_EVIDENCE.md) y en las capturas
+[`evidence/human-review-reject-01m14s.jpg`](evidence/human-review-reject-01m14s.jpg) y
+[`evidence/human-decisions-report-01m22s.jpg`](evidence/human-decisions-report-01m22s.jpg).
+
 ### 6.4 Componentes principales
 
 | Componente | Archivo | Función |
@@ -420,19 +497,23 @@ sequenceDiagram
 
 ### 7.1 Modelos y proveedores
 
-| Componente | Proveedor | Modelo | Uso | Acceso |
-|---|---|---|---|---|
-| Chat principal | OpenRouter | `meta/muse-ember-1.1:free` | Extracción, comparación, respuesta RAG | Variante `:free` |
-| Chat de respaldo | OpenRouter | `nvidia/nemotron-3.5-super-vl:free` | Si el principal falla o devuelve JSON inválido | Variante `:free` |
-| Embeddings remotos | OpenRouter | `nvidia/nemotron-3.5-embed-1b:free` | Consulta y documentos | Variante `:free` |
-| Embeddings locales | Local | `Qwen/Qwen3-Embedding-0.6B` | Alternativa sin cuota de API | Pesos abiertos |
-| Fallback sin modelo | — | Reglas deterministas | Extracción y comparación | Sin coste |
+| Componente | Proveedor | Modelo | Uso | Acceso | Configuración / código |
+|---|---|---|---|---|---|
+| Chat principal | OpenRouter | `meta/muse-ember-1.1:free` | Extracción, comparación, respuesta RAG | Variante `:free` | [`.env.example`](../../.env.example), [`src/rag/config.py`](../../src/rag/config.py) |
+| Chat de respaldo | OpenRouter | `nvidia/nemotron-3.5-super-vl:free` | Si el principal falla o devuelve JSON inválido | Variante `:free` | [`src/rag/config.py`](../../src/rag/config.py), [`agent/llm.py`](../../agent/llm.py) |
+| Embeddings remotos | OpenRouter | `nvidia/nemotron-3.5-embed-1b:free` | Consulta y documentos | Variante `:free` | [`src/rag/config.py`](../../src/rag/config.py), [`src/rag/embeddings.py`](../../src/rag/embeddings.py) |
+| Embeddings locales | Local | `Qwen/Qwen3-Embedding-0.6B` | Alternativa sin cuota de API | Pesos abiertos | [`src/rag/embeddings.py`](../../src/rag/embeddings.py) |
+| Fallback sin modelo | — | Reglas deterministas | Extracción y comparación | Sin coste | [`agent/extraction.py`](../../agent/extraction.py), [`agent/matching.py`](../../agent/matching.py) |
 
 El código es agnóstico de proveedor: [`agent/llm.py`](../../agent/llm.py) usa LiteLLM
-contra cualquier endpoint compatible con OpenAI. No hay un modelo de pago configurado
-en el repositorio ni en el `.env` documentado. La configuración por etapas permite
-desactivar el modelo en una etapa concreta (`RAG_EXTRACTION_MODEL`,
-`RAG_MATCHING_MODEL`, `RAG_ANSWER_MODEL`).
+contra cualquier endpoint compatible con OpenAI. Los valores por defecto se declaran en
+[`.env.example`](../../.env.example) y se leen en [`src/rag/config.py`](../../src/rag/config.py)
+(`DEFAULT_REMOTE_EMBEDDING_MODEL`, `DEFAULT_EMBEDDING_MODEL`, `llm_model()` y
+`llm_fallback_models()`); los embedders están en [`src/rag/embeddings.py`](../../src/rag/embeddings.py).
+No hay un modelo de pago configurado en el repositorio ni en el `.env` documentado. La
+configuración por etapas permite desactivar el modelo en una etapa concreta
+(`RAG_EXTRACTION_MODEL`, `RAG_MATCHING_MODEL`, `RAG_ANSWER_MODEL`) y el detalle de
+proveedores y límites está en [`AI_DISCLOSURE.md`](AI_DISCLOSURE.md).
 
 ### 7.2 Capa RAG
 
@@ -448,25 +529,35 @@ desactivar el modelo en una etapa concreta (`RAG_EXTRACTION_MODEL`,
 | Cachés | Embeddings de consulta, extracción, comparación y respuestas |
 | Comparación en lote | Una petición para toda la lista corta (`RAG_AGENT_BATCH_MATCHING=1`) |
 
+![Recuperación híbrida: embeddings, BM25 y Reciprocal Rank Fusion](diagrams/rag-retrieval.png)
+
 La recuperación combina dos señales porque cada una cubre un fallo de la otra: los
 embeddings encuentran paráfrasis y traducciones; BM25 evita perder nombres propios,
 importes o requisitos exactos.
 
 ### 7.3 Interfaz
 
-La interfaz es una aplicación **Gradio** ([`app.py`](../../app.py)) con tres pestañas:
+La interfaz es una aplicación **Gradio** ([`app.py`](../../app.py)) con tres pestañas.
+Está desplegada en <https://huggingface.co/spaces/carlosfr05/Funding_Finder> y el
+repositorio es <https://github.com/rmungar/Funding-Finder>; el vídeo de funcionamiento
+está en <https://youtu.be/tq4lZwoIO9w>.
 
 - **Search / Búsqueda**: el flujo del agente. La persona escribe el perfil, elige país,
   sector, beneficiario, tipo de financiación y etapa, lanza la búsqueda y revisa las
   tarjetas por oportunidad. Cada criterio muestra su veredicto, su cita y su enlace.
-- **Chat**: consulta libre sobre el corpus RAG.
-- **Pipeline**: vista de la ejecución de ingesta/publicación.
+- **Chat**: consulta libre sobre el corpus RAG ([`chat_rag.py`](../../chat_rag.py)).
+- **Pipeline**: vista de la ejecución de ingesta/publicación
+  ([`pipeline.py`](../../pipeline.py)).
 
-La pestaña de búsqueda es la que se evalúa para este proyecto. La revisión humana se
-hace en un panel con desplegable de oportunidad, acción, justificación y progreso
-(`ui/agent_view.py`). En la interfaz, el informe se genera solo cuando todas las
-oportunidades tienen una decisión; en la CLI, el pipeline exige al menos una decisión
-para reanudar, y el modo de auto-confirmación está pensado únicamente para pruebas.
+La implementación de la interfaz está en [`app.py`](../../app.py),
+[`ui/agent_view.py`](../../ui/agent_view.py), [`ui/styles.py`](../../ui/styles.py),
+[`i18n.py`](../../i18n.py) y [`catalog.py`](../../catalog.py). La pestaña de búsqueda es
+la que se evalúa para este proyecto. La revisión humana se hace en un panel con
+desplegable de oportunidad, acción, justificación y progreso
+([`ui/agent_view.py`](../../ui/agent_view.py)). En la interfaz, el informe se genera solo
+cuando todas las oportunidades tienen una decisión; en la CLI
+([`agent/cli.py`](../../agent/cli.py)), el pipeline exige al menos una decisión para
+reanudar, y el modo de auto-confirmación está pensado únicamente para pruebas.
 
 ### 7.4 Observabilidad y estados
 
@@ -491,13 +582,23 @@ reales, con *fallback* o con datos de demostración.
 
 ### 7.5 Despliegue
 
-- **Repositorio**: código, tests, documentación y scripts de evaluación.
-- **Space de Hugging Face**: `app.py` + `agent/` + `src/rag/` + `ui/` +
-  `requirements-space.txt`; el único secreto es `OPENROUTER_API_KEY`. El índice se
-  descarga la primera vez desde el dataset publicado.
-- **Local**: `python app.py` o la CLI `python -m agent.cli run --profile ...`.
-- **Tests**: `python -m pytest -q` (92 tests en la última comprobación, 14 dic 2026).
-- **Smoke test**: `python scripts/smoke_test.py`.
+- **Repositorio**: <https://github.com/rmungar/Funding-Finder> — código, tests,
+  documentación y scripts de evaluación.
+- **Space de Hugging Face**: <https://huggingface.co/spaces/carlosfr05/Funding_Finder>
+  ([`app.py`](../../app.py) + [`agent/`](../../agent/) + [`src/rag/`](../../src/rag/) +
+  [`ui/`](../../ui/) + [`requirements-space.txt`](../../requirements-space.txt)); el único
+  secreto es `OPENROUTER_API_KEY`. El índice se descarga la primera vez desde el
+  dataset publicado <https://huggingface.co/datasets/Funding-finder/Funding_Finder_Dataset>.
+  El script de sincronización es [`scripts/sync_space.ps1`](../../scripts/sync_space.ps1).
+  Comprobado sin cuenta el 15 dic 2026.
+- **Local**: `python app.py` o la CLI `python -m agent.cli run --profile ...`; instrucciones
+  completas en [`docs/documentation/SETUP.md`](SETUP.md).
+- **Tests**: `python -m pytest -q` (99 tests en la última comprobación, 15 dic 2026;
+  suite en [`tests/`](../../tests/)).
+- **Smoke test**: `python scripts/smoke_test.py`
+  ([`scripts/smoke_test.py`](../../scripts/smoke_test.py)).
+- **Vídeo de funcionamiento**: <https://youtu.be/tq4lZwoIO9w> (2:10, máximo 3 min).
+- **Página del proyecto (Devpost)**: <https://devpost.com/software/funding-finder>.
 
 ### 7.6 Pruebas y evaluación
 
@@ -558,12 +659,24 @@ legible para la persona. Las copias públicas de las tres ejecuciones de ejemplo
 
 ### 8.3 Decisiones humanas registradas
 
-Las ejecuciones de ejemplo contienen decisiones de tipo `confirm` para todas las
-oportunidades. Eso demuestra que el checkpoint se ejerce, pero **no demuestra una
-revisión crítica**. Para la evaluación y el vídeo hay que mostrar al menos una acción
-`edit` o `reject` con su justificación: por ejemplo, rechazar una convocatoria porque
-el perfil no acredita la antigüedad exigida, o editar el plazo tras comprobar la
-convocatoria oficial.
+Las tres ejecuciones de ejemplo en `evidence/trazas/` contienen decisiones de tipo
+`confirm` para todas las oportunidades: demuestran que el checkpoint y el registro
+*append-only* funcionan de extremo a extremo, pero no una revisión crítica.
+
+El vídeo demo publicado ([https://youtu.be/tq4lZwoIO9w](https://youtu.be/tq4lZwoIO9w),
+2:10) sí muestra una revisión humana real en la interfaz Gradio: sobre una lista corta de
+tres oportunidades, la persona revisora **rechaza** `bdns:934562` con la justificación
+“Doesn't match this company's profile.” (≈ 01:12–01:14), **acepta** las otras dos y
+**confirma** la revisión para generar el informe final (≈ 01:18–01:22), que incluye la
+tabla **Human decisions** con acción, oportunidad y justificación, además del aviso de
+que el informe es una ayuda de lectura y no una decisión de elegibilidad. Los detalles y
+las capturas están en [`HUMAN_JUDGMENT_EVIDENCE.md`](HUMAN_JUDGMENT_EVIDENCE.md).
+
+> **Nota de transparencia:** en la versión de la interfaz que aparece en el vídeo, el
+> campo de justificación conservaba el texto entre oportunidades (por eso las dos filas
+> `accept` muestran la misma frase); el rechazo es claro y humano, pero las justificaciones
+> de los `accept` no deben leerse como una afirmación de encaje. El comportamiento se
+> corrigió después en `app.py` (commit `1e45e3d`, 15 dic 2026).
 
 ---
 
@@ -572,24 +685,39 @@ convocatoria oficial.
 ### 9.1 Cumplimiento de la política de acceso igualitario
 
 - Todos los modelos de *runtime* son variantes `:free` de OpenRouter o pesos abiertos
-  ejecutados en local.
-- No se ha configurado ningún modelo de pago en el repositorio.
-- El *fallback* determinista funciona sin ninguna clave.
-- La cuota gratuita es compartida y limitada; por eso el agente usa cachés,
-  comparación en lote y modelos por etapa. Una ejecución en frío puede consumir del
-  orden de 26 peticiones.
+  ejecutados en local. La configuración está en [`.env.example`](../../.env.example),
+  [`src/rag/config.py`](../../src/rag/config.py) y
+  [`src/rag/embeddings.py`](../../src/rag/embeddings.py), y la declaración de modelos
+  y proveedores en [`AI_DISCLOSURE.md`](AI_DISCLOSURE.md).
+- No se ha configurado ningún modelo de pago en el repositorio ni en
+  [`.env.example`](../../.env.example) / [`src/rag/config.py`](../../src/rag/config.py).
+- El *fallback* determinista funciona sin ninguna clave en
+  [`agent/extraction.py`](../../agent/extraction.py) y
+  [`agent/matching.py`](../../agent/matching.py) (`deterministic_match`).
+- La cuota gratuita es compartida y limitada; por eso el agente usa cachés
+  ([`src/rag/cache.py`](../../src/rag/cache.py)), comparación en lote
+  ([`agent/matching.py`](../../agent/matching.py)) y modelos por etapa
+  ([`src/rag/config.py`](../../src/rag/config.py)). Las mediciones están en
+  [`docs/documentation/measurements/README.md`](measurements/README.md) y
+  [`measurements/2026-12-12-usage.json`](measurements/2026-12-12-usage.json); una
+  ejecución en frío puede consumir del orden de 26 peticiones.
 - El código no puede verificar el plan de la cuenta: el equipo debe confirmar en el
   panel del proveedor que la clave usada es gratuita. Esa comprobación se mantiene
-  fuera del repositorio público.
+  fuera del repositorio público; el estado declarado está en
+  [`AI_DISCLOSURE.md`](AI_DISCLOSURE.md).
 
 ### 9.2 Uso de IA para construir el proyecto
 
 El uso de asistentes de IA para escribir código, prompts, tests y documentación está
 declarado en [`AI_DISCLOSURE.md`](AI_DISCLOSURE.md) y en el registro cronológico
 [`docs/ai_log.md`](../ai_log.md). Herramientas declaradas: Claude Sonnet 5.5 (una
-sesión) y OpenCode con DeepSeek V4.1 Flash Free (varias sesiones). Todo el código
-generado se revisó y se ejecutó localmente; los comandos de verificación están en
-[`SETUP.md`](SETUP.md).
+sesión), OpenCode con DeepSeek V4.1 Flash Free (varias sesiones) y GitHub Copilot
+(una sesión de revisión documental). Todo el código generado se revisó y se ejecutó
+localmente; los comandos de verificación están en [`SETUP.md`](SETUP.md), la suite de
+pruebas en [`tests/`](../../tests/) (99 tests) y el *smoke test* en
+[`scripts/smoke_test.py`](../../scripts/smoke_test.py). Las mediciones de uso están en
+[`docs/documentation/measurements/README.md`](measurements/README.md) y
+[`measurements/2026-12-12-usage.json`](measurements/2026-12-12-usage.json).
 
 ---
 
@@ -603,16 +731,22 @@ generado se revisó y se ejecutó localmente; los comandos de verificación est�
   medida, 32 de 41 criterios quedaron en `unclear`; eso es honestidad, no un fallo.
 - **Modelos gratuitos**: cuota compartida, respuestas vacías o JSON inválido. El
   sistema reintenta, usa un modelo de respaldo o cae al modo determinista.
-- **Sesgos**: no se ha hecho una auditoría formal. Hay sesgo de cobertura (países con
-  mejores datos), de idioma, de sector y de perfil (quien escribe un perfil detallado
-  recibe mejores resultados).
+- **Sesgos**: la auditoría formal está documentada en
+  [`BIAS_AUDIT.md`](BIAS_AUDIT.md). Encuentra un corpus muy concentrado en español y
+  en convocatorias BDNS (91,51 %), menor calidad de extracción en muestras controladas
+  en inglés y limitaciones de cobertura geográfica y sectorial. No se usaron métricas
+  demográficas de justicia porque no hay datos demográficos fiables; el proyecto no
+  afirma ser imparcial.
 - **Privacidad**: el perfil y los fragmentos se envían al proveedor cuando el modelo
   está activo. No hay autenticación ni política de retención; no debe describirse como
   sistema privado o conforme al RGPD.
-- **Sin Langfuse**: la observabilidad se limita al `RunState` y al informe. Si la
-  evaluación exige trazas en una plataforma, es la carencia principal.
-- **El Space puede quedar por detrás del repositorio**: hay que redesplegarlo con la
-  versión actual y probarlo como si se fuera el jurado.
+- **Sin Langfuse**: la observabilidad se limita al `RunState` JSON y al informe
+  Markdown; las tres trazas reproducibles están en
+  [`evidence/trazas/`](evidence/trazas/). No se ha integrado una plataforma externa de
+  observabilidad en esta versión.
+- **El Space puede quedar por detrás del repositorio**: la versión pública responde sin
+  cuenta con el índice real (probado el 15 dic 2026), pero puede no incluir los últimos
+  commits de correcciones menores.
 
 ---
 
@@ -629,7 +763,7 @@ comprobar.
 |---|---|---|---|
 | **Raúl Muñoz** | Coordinación, ingesta, workflows y Space | Creó el repositorio; definió con el profesor el uso de OpenRouter `:free`, Gradio en Hugging Face Spaces y GitHub Actions; montó la ingesta semanal (BDNS, UE y Francia), dbt y publicación del parquet; construyó la interfaz Gradio, el checkpoint humano y el Space | 61 commits (`rmungar` + `JP`), `0932e37`, `.github/workflows/`, `run_weekly.py`, `src/dbt/`, `app.py`, `ui/` |
 | **Carlos Fraidias** | Interfaz y decisiones de plataforma | Descartó BigQuery con argumentos técnicos y de coste (facturación, caducidad del sandbox y credenciales) y respaldó DuckDB; modularizó la interfaz Gradio en `ui/`; creó el script de sincronización con el Space | `cc78cf7`, `ui/__init__.py`, `ui/results.py`, `ui/styles.py`, `app.py`, `i18n.py`, `scripts/sync_space.ps1` |
-| **Eduardo Sumarriva** | Esqueleto, documentación y comunicación | Implementó el *walking skeleton* con checkpoint humano; creó el registro de IA y el notebook compartido de coordinación; reestructuró la documentación y detectó incoherencias entre documentos; registró al equipo en Devpost y escribió el guion del vídeo | `d80887d`, `654eff0`, `agent/state.py`, `agent/pipeline.py`, `agent/llm.py`, `app.py`, `scripts/smoke_test.py`, `docs/ai_log.md` |
+| **Eduardo Sumariva** | Esqueleto, documentación y comunicación | Implementó el *walking skeleton* con checkpoint humano; creó el registro de IA y el notebook compartido de coordinación; reestructuró la documentación y detectó incoherencias entre documentos; registró al equipo en Devpost y escribió el guion del vídeo | `d80887d`, `654eff0`, `agent/state.py`, `agent/pipeline.py`, `agent/llm.py`, `app.py`, `scripts/smoke_test.py`, `docs/ai_log.md` |
 | **Eloy Ruiz** | Ingesta inicial, RAG, agente, pruebas y documentación | Prototipó la ingesta real con DuckDB y dlt; construyó la capa RAG completa; implementó la extracción de criterios, la comparación con evidencia, las cachés y los reintentos; escribió las pruebas, la documentación técnica, las mediciones y este informe | `08565be`, `dea5313`, `c5dc118`, `ca308bc`, `src/rag/`, `agent/extraction.py`, `agent/matching.py`, `tests/`, `docs/documentation/`, `measurements/` |
 
 ### 11.1 Raúl Muñoz — coordinación, datos y producto
@@ -670,7 +804,7 @@ comprobar.
 - **Verificación.** Comprobó el Space durante el desarrollo y trasladó al equipo los
   fallos de despliegue que encontraba.
 
-### 11.3 Eduardo Sumarriva — esqueleto, documentación y materiales de entrega
+### 11.3 Eduardo Sumariva — esqueleto, documentación y materiales de entrega
 
 - **Walking skeleton.** Implementó el primer flujo de extremo a extremo con datos
   simulados: `agent/state.py` (`RunState` serializable), `agent/pipeline.py`
@@ -705,7 +839,7 @@ comprobar.
   y `agent/cli.py`. Añadió cachés, comparación en lote, reintentos, exclusión de
   concesiones directas y validación para evitar falsos positivos; con ello bajó una
   primera ejecución en frío de 21 a 12 peticiones al modelo.
-- **Pruebas y evidencia.** Amplió la suite hasta 92 pruebas, mantuvo el *smoke test*
+- **Pruebas y evidencia.** Amplió la suite de pruebas (92 al 14 dic 2026; 99 en la versión final), mantuvo el *smoke test*
   del flujo completo, midió llamadas, tokens y tiempo (`measurements/`, ejecución
   `caf433b5`) y documentó tres peticiones reales con sus trazas en `evidence/`.
 - **Documentación.** Redactó el paquete `docs/documentation/` (arquitectura, puesta
@@ -727,15 +861,19 @@ detrás.
 
 | Entregable | Enlace / ubicación | Estado |
 |---|---|---|
-| Repositorio con código y documentación | <https://github.com/rmungar/Funding-Finder> | Disponible |
-| Inscripción del equipo en el reto | Plataforma del reto | Verificar antes del envío |
-| Este informe en castellano | `docs/documentation/INFORME_PROYECTO.md` | Disponible |
-| Arquitectura técnica | `docs/documentation/ARCHITECTURE.md` | Disponible |
-| Divulgación de IA | `docs/documentation/AI_DISCLOSURE.md` | Disponible |
-| Agente desplegado o instrucciones | Space de Hugging Face + [`SETUP.md`](SETUP.md) | Verificar URL pública |
-| Modelos gratuitos en runtime | §9 y [`AI_DISCLOSURE.md`](AI_DISCLOSURE.md) | Documentado; confirmar plan en el panel |
-| Vídeo de funcionamiento (máx. 3 min) | — | Pendiente de grabar y subir |
-| Página del proyecto en Devpost | — | Pendiente de publicar |
+| Repositorio con código y documentación | <https://github.com/rmungar/Funding-Finder> | Público y disponible |
+| Inscripción del equipo en el reto | <https://devpost.com/software/funding-finder> — equipo de 4 miembros | Registrado |
+| Este informe en castellano | [docs/documentation/INFORME_PROYECTO.md](https://github.com/rmungar/Funding-Finder/blob/main/docs/documentation/INFORME_PROYECTO.md) | Disponible |
+| Agente desplegado (Gradio Space) | <https://huggingface.co/spaces/carlosfr05/Funding_Finder> | Público; probado sin cuenta (15 dic 2026) |
+| Instrucciones de instalación y uso local | <https://github.com/rmungar/Funding-Finder/blob/main/docs/documentation/SETUP.md> y <https://github.com/rmungar/Funding-Finder#15-installation-and-usage> | Disponibles |
+| Vídeo de funcionamiento (2:10, máx. 3 min) | <https://youtu.be/tq4lZwoIO9w> | Publicado en YouTube (15 dic 2026) |
+| Página del proyecto en Devpost | <https://devpost.com/software/funding-finder> | Publicada y accesible sin iniciar sesión (15 dic 2026) |
+| Arquitectura técnica | [docs/documentation/ARCHITECTURE.md](https://github.com/rmungar/Funding-Finder/blob/main/docs/documentation/ARCHITECTURE.md) | Disponible |
+| AI Disclosure Statement | [docs/documentation/AI_DISCLOSURE.md](https://github.com/rmungar/Funding-Finder/blob/main/docs/documentation/AI_DISCLOSURE.md) | Disponible |
+| Time-Saved Report | [docs/documentation/TIME_SAVED.md](https://github.com/rmungar/Funding-Finder/blob/main/docs/documentation/TIME_SAVED.md) | Disponible |
+| Human Judgment evidence | [docs/documentation/HUMAN_JUDGMENT_EVIDENCE.md](https://github.com/rmungar/Funding-Finder/blob/main/docs/documentation/HUMAN_JUDGMENT_EVIDENCE.md) | Disponible |
+| Responsible AI y auditoría de sesgos | [Limitaciones y riesgos](#10-limitaciones-y-riesgos), [Responsible AI en AI_DISCLOSURE.md](https://github.com/rmungar/Funding-Finder/blob/main/docs/documentation/AI_DISCLOSURE.md#5-responsible-ai-section) y [BIAS_AUDIT.md](https://github.com/rmungar/Funding-Finder/blob/main/docs/documentation/BIAS_AUDIT.md) | Disponibles |
+| Modelos gratuitos en runtime | [Modelos gratuitos y uso declarado de IA](#9-modelos-gratuitos-y-uso-declarado-de-ia) y [AI_DISCLOSURE.md](https://github.com/rmungar/Funding-Finder/blob/main/docs/documentation/AI_DISCLOSURE.md) | Confirmado por el equipo (15 dic 2026) |
 
 ---
 
@@ -743,13 +881,17 @@ detrás.
 
 | Criterio | Dónde se responde |
 |---|---|
-| **3a) Uso del PLN** | §3: NLU del perfil, RAG semántico, extracción de información, inferencia textual y generación anclada |
-| **3d) Utilidad y factibilidad** | §4: por qué es útil, condiciones de aplicabilidad y casos en los que no lo sería; §5: decisiones humanas |
-| **3g) Diseño** | §6 y §7: arquitectura, pipeline, checkpoint, modelos, RAG, interfaz y observabilidad |
-| **3g) Tareas** | §8: tres peticiones de ejemplo y evidencia de ejecución |
-| **3g) Aplicación** | §6.4 y §7.3: interfaz Gradio funcional, CLI y pasos de instalación |
+| **3a) Uso del PLN** | [Uso del PLN](#3-qué-uso-hace-el-agente-del-pln-criterio-3a): NLU del perfil, RAG semántico, extracción de información, inferencia textual y generación anclada |
+| **3d) Utilidad y factibilidad** | [Utilidad y factibilidad](#4-por-qué-es-útil-y-cuándo-es-factible-criterio-3d): por qué es útil, condiciones de aplicabilidad y casos en los que no lo sería; [decisiones humanas](#5-decisiones-que-quedan-en-manos-de-una-persona): qué queda en manos de la persona |
+| **3g) Diseño** | [Arquitectura del agente](#6-arquitectura-del-agente) y [detalles técnicos](#7-detalles-técnicos): arquitectura, pipeline, checkpoint, modelos, RAG, interfaz y observabilidad |
+| **3g) Tareas** | [Trazas, evidencias y peticiones de ejemplo](#8-trazas-evidencias-y-tres-peticiones-de-ejemplo): tres peticiones de ejemplo y evidencia de ejecución |
+| **3g) Aplicación** | [Componentes principales](#64-componentes-principales) y [detalles de la interfaz](#73-interfaz): interfaz Gradio funcional, CLI y pasos de instalación |
 
 ---
 
-*Documento vivo: se actualiza hasta la entrega del 15 de diciembre de 2026. Las cifras
-de ejecución y los estados de los entregables deben revisarse el día del envío.*
+*Versión final para la entrega del 15 de diciembre de 2026.*
+
+- **Repositorio:** <https://github.com/rmungar/Funding-Finder>
+- **Agente desplegado:** <https://huggingface.co/spaces/carlosfr05/Funding_Finder>
+- **Vídeo de funcionamiento:** <https://youtu.be/tq4lZwoIO9w>
+- **Página del proyecto en Devpost:** <https://devpost.com/software/funding-finder>

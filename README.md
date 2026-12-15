@@ -26,10 +26,8 @@ Each row is the canonical source for its topic; when two documents disagree, the
 The index has been built more than once (an earlier local Qwen build and the published
 remote-embedding index), so opportunity and chunk counts differ between documents. Do not
 mix them; the dated table is in
-[`docs/rag.md` § Index snapshots](docs/rag.md#index-snapshots).
-`python -m src.rag.cli stats` is the authority for the index on your machine, and
-[`filtros-desplegables-oportunidades.md`](filtros-desplegables-oportunidades.md) is a dated
-snapshot of the published index.
+[Index snapshots in `docs/rag.md`](docs/rag.md#index-snapshots).
+`python -m src.rag.cli stats` is the authority for the index on your machine.
 
 > **Status note.** Sections 1–14 describe the product vision and may include intended
 > behaviour. For what the code actually implements, use the technical docs above. In
@@ -54,7 +52,8 @@ snapshot of the published index.
 13. [MVP Scope and Roadmap](#13-mvp-scope-and-roadmap)
 14. [Competition and Differentiation](#14-competition-and-differentiation)
 15. [Installation and Usage](#15-installation-and-usage)
-16. [Contributing and License](#16-contributing-and-license)
+16. [License](#16-license)
+17. [MIA Tutor Documentation](#17-mia-course-report-in-spanish)
 
 ---
 
@@ -389,6 +388,16 @@ switches to Qwen3 on your own machine, and the deterministic RAG fallback runs
 without any key.
 
 
-## 16. Contributing and License
+## 16. License
 
-_Pending: contribution guide and license._
+This project is licensed under the [MIT License](LICENSE.md).
+
+---
+
+## 17. MIA course report in Spanish
+
+The Spanish project report for the **MIA · 26–27 tutor** (*Proyecto 1: Un asistente para una empresa*, Option C — AI Agents for Founders Challenge, HETIC) is at:
+
+[`docs/documentation/INFORME_PROYECTO.md`](docs/documentation/INFORME_PROYECTO.md)
+
+It explains the agent's use of natural language processing, why it is useful and when it is feasible, which decisions remain in human hands, the architecture and technical details, the traces and evidence, and each team member's contribution.

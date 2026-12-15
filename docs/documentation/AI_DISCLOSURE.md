@@ -16,7 +16,7 @@ confirms that no paid model, paid subscription, paid API plan, or purchased cred
 used.
 
 The demo-video tools (text-to-speech, background music and the closing animation) are
-declared separately in [§3.1](#31-demo-video-production-tools-not-runtime). They are
+declared separately in [Demo video production tools](#31-demo-video-production-tools-not-runtime). They are
 **not** runtime dependencies of the agent.
 
 Related documents: [`README.md`](../../README.md) (documentation index, English),
@@ -245,14 +245,18 @@ The challenge requires runtime models that any participant can use for free.
   documented and measured configuration uses only free variants and open-weight models.
 - **Team confirmation:** no paid model, subscription, API plan, or purchased credit was
   used for development, testing, runtime, or demo production. The code cannot inspect
-  provider billing or enforce this policy; model use is documented in §§1–3.
+  provider billing or enforce this policy; model use is documented in
+  [Runtime models and providers](#1-runtime-models-and-providers),
+  [Measured calls and tokens per run](#2-measured-calls-and-tokens-per-run) and
+  [AI-assisted build declaration](#3-ai-assisted-build-declaration).
 - No paid model is configured in the repository or the documented `.env`. An earlier
   paid-model recommendation was removed on 2026-12-12.
 
 ## 7. What remains open
 
 Items that still need a human decision or an external action are tracked, with owners
-and status, in [`README.md`](README.md) §5 and the final checklist in §7. The main open
+and status, in [`README.md`](README.md) ([Información pendiente](README.md#5-información-pendiente))
+and the [final checklist](README.md#7-checklist-final-de-envío). The main open
 items are recording the exact runtime model used in the final demo (if it differed from
 the measured run), identifying the Copilot model used for this documentation session
 (its ID was not exposed), confirming the public Space URL, and documenting the

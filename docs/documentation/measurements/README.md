@@ -1,7 +1,7 @@
 # Measured usage
 
 Evidence for the calls, tokens and wall-clock time quoted in
-[`../AI_DISCLOSURE.md`](../AI_DISCLOSURE.md) §2.
+[Measured calls and tokens per run in `../AI_DISCLOSURE.md`](../AI_DISCLOSURE.md#2-measured-calls-and-tokens-per-run).
 
 | File | What it is |
 |---|---|

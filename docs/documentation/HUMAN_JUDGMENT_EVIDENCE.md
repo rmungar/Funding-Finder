@@ -15,10 +15,10 @@ Primary video evidence:
 (YouTube, channel *Eduardo Sumariva Salgado*, 2:10 min, published 2026-12-15).
 
 Related documents:
-[`AI_DISCLOSURE.md` §4](AI_DISCLOSURE.md#4-human-judgment-section) (design),
-[`ARCHITECTURE.md` §4](ARCHITECTURE.md#4-human-checkpoint-checkpoint_1) (checkpoint flow),
+[Human judgment section in `AI_DISCLOSURE.md`](AI_DISCLOSURE.md#4-human-judgment-section) (design),
+[Human checkpoint in `ARCHITECTURE.md`](ARCHITECTURE.md#4-human-checkpoint-checkpoint_1) (checkpoint flow),
 [`evidence/README.md`](evidence/README.md) (run traces),
-[`README.md`](README.md) (§3 tracker and §6 risk table).
+[`README.md`](README.md) ([tracking table](README.md#3-tabla-de-seguimiento) and [risk table](README.md#6-riesgos-frente-a-los-criterios-del-reto)).
 
 ## 1. What is already verified in the repository
 
@@ -172,7 +172,7 @@ python -m json.tool data/runs/<run_id>.json
 # opportunity, then confirm the review to generate the report.
 ```
 
-For a future capture that closes the caveats in §2.4:
+For a future capture that closes the [caveats and limits of this evidence](#24-caveats-and-limits-of-this-evidence):
 
 1. Start with a profile and run where at least one opportunity is clearly
    rejected for a concrete reason (sector, geography, beneficiary or amount).

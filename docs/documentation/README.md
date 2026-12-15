@@ -67,8 +67,9 @@
 
 ### Lo que falta para poder enviar
 
-El detalle de cada pendiente, con responsable y destino, está en §5; la lista
-accionable, en §7.
+El detalle de cada pendiente, con responsable y destino, está en
+[Información pendiente](#5-información-pendiente); la lista accionable, en
+[Checklist final de envío](#7-checklist-final-de-envío).
 
 ---
 
@@ -134,48 +135,82 @@ Responsabilidades:
 
 Entregables principales:
 
-- Informe de tiempo ahorrado.
-- Sincronización de la interfaz con el Space y verificación de despliegue.
-- Actualización del README y del tracker.
+- Informe de tiempo ahorrado con método y muestra.
+- Divulgación de IA completa.
+- Sección de IA responsable completa.
+- Declaración del equipo: uso de herramientas/modelos gratuitos u open-weight, sin planes ni créditos de pago.
 
-### Eduardo Sumariva (`JuanilloKing`) — esqueleto, documentación y materiales de entrega
+### Ambos
 
-Responsabilidades:
+- Revisión cruzada de todos los documentos.
+- Prueba final del enlace público como si fueran jueces.
+- Envío en Devpost antes del 18 de diciembre a las 17:00 CET.
 
-- Mantener la documentación de producto y revisar su coherencia con el
-  comportamiento implementado.
-- Preparar la página del proyecto, el guion y los materiales del vídeo de demo.
-- Documentar el checkpoint humano y aportar ejemplos reales de decisiones
-  (`edit`, `reject`, `add`).
-- Mantener, junto con Eloy, el registro de herramientas de IA usadas en la entrega.
+---
 
-Entregables principales:
+## 5. Información pendiente
 
-- Página del proyecto y materiales de Devpost.
-- Guion y vídeo demo con evidencia del criterio humano.
-- Revisión documental y registro de uso de IA.
+| Dato que falta | Para qué se necesita | Quién lo aporta | Dónde se registrará |
+|---|---|---|---|
+| Modelo real usado en la demo final | Divulgación de IA | Integrante 1 | `docs/documentation/AI_DISCLOSURE.md` §1 |
+| ID del modelo de Copilot usado en esta sesión | Divulgación de herramientas de IA | Integrante 2 | `docs/ai_log.md` |
+| Unidad de tiempo manual validada por una persona de prueba | Informe de tiempo ahorrado / IA responsable | Ambos | [`TIME_SAVED.md`](TIME_SAVED.md) §2.1 y §6 |
+| Licencias y cadencia de las fuentes | IA responsable | Integrante 1 | `docs/documentation/AI_DISCLOSURE.md` §5.1 |
+| Política de retención del proveedor | Privacidad | Integrante 2 | `docs/documentation/AI_DISCLOSURE.md` §5.2 |
+| URL pública del Space y su secreto de modelo | Acceso para pruebas | Integrante 2 | Devpost + README |
 
-### Eloy Ruiz (`eruizap14`) — RAG, agente, pruebas y documentación técnica
+---
 
-Responsabilidades:
+## 6. Riesgos frente a los criterios del reto
 
-- Mantener la capa RAG, la extracción y comparación de requisitos y sus pruebas.
-- Mantener las mediciones reproducibles de llamadas, tokens y tiempo.
-- Completar la divulgación de IA y la sección de IA responsable, incluyendo límites,
-  sesgos, privacidad y retención del proveedor.
-- Colaborar en la documentación de arquitectura, instalación y registro de IA.
+| Criterio | Peso | Evidencia actual | Riesgo / qué falta |
+|---|---:|---|---|
+| Valor de negocio y tiempo ahorrado | 25% | El agente automatiza búsqueda, extracción y checklist; una ejecución completa está medida (329,5 s, 26 peticiones, 106.461 tokens) y el ahorro está calculado en [`TIME_SAVED.md`](TIME_SAVED.md) (381 min → 17,5 min, 95,4 %). | **Bajo:** el “antes” es una estimación por desglose de pasos, con sensibilidad declarada; falta que una persona de prueba valide los tiempos unitarios. |
+| Criterio humano | 20% | Checkpoint real con 5 acciones, decisiones persistidas, reglas que impiden afirmar elegibilidad y vídeo demo con un `reject` humano real con rationale (01:12–01:22, [`HUMAN_JUDGMENT_EVIDENCE.md`](HUMAN_JUDGMENT_EVIDENCE.md)). | **Bajo:** el vídeo ya muestra una revisión humana real; el CLI sigue auto-confirmando por defecto en ejecuciones headless. Conviene corregir que el rationale se conserva entre oportunidades y, si da tiempo, añadir un caso `edit` o `add`. |
+| Diseño y fiabilidad del agente | 20% | Pipeline explícito, estados guardados, fallbacks, tests (85) y smoke test. | **Medio:** el bug de importación de `agent/llm.py` ya está corregido; suite (85) y smoke test en verde (12 dic). Falta probar el Space. |
+| Frugalidad y acceso | 15% | Uso gratuito/open-weight confirmado por el equipo; cachés, matching por lotes y embeddings locales opcionales. | **Medio:** el código permite configurar cualquier modelo; la política de uso gratuito depende de la configuración operativa. |
+| Experiencia de usuario | 10% | CLI clara y UI de Gradio que ejecuta el mismo agente, con checkpoint y veredictos por criterio. | **Medio:** falta redesplegar el Space con `app.py` + `agent/` + `src/rag/` y probarlo como juez. |
+| Documentación e IA responsable | 10% | Arquitectura, setup, divulgación, medición y auditoría de sesgos creados; tracker en español. | **Medio:** falta confirmar/documentar la retención del proveedor y completar la revisión final. |
 
-Entregables principales:
+> Estos riesgos son cualitativos. No son una puntuación estimada ni una predicción del
+> jurado.
 
-- Medición de llamadas y tokens.
-- Arquitectura técnica, divulgación de IA e IA responsable.
-- Pruebas y documentación técnica reproducibles.
+---
 
-### Equipo
+## 7. Checklist final de envío
 
-- Revisar de forma cruzada los documentos y las afirmaciones del README.
-- Probar el enlace público como jueces y confirmar el acceso al Space.
-- Completar la entrega en Devpost antes del 18 de diciembre a las 17:00 CET.
+### Documentación
+
+- [ ] `docs/documentation/ARCHITECTURE.md` revisado por ambos.
+- [ ] Diagrama exportado a imagen legible e incluido en Devpost.
+- [ ] `docs/documentation/SETUP.md` probado en una máquina limpia (si hay tiempo).
+- [ ] `docs/documentation/AI_DISCLOSURE.md` sin `TODO` críticos.
+- [ ] `docs/documentation/README.md` actualizado con el estado real del día del envío.
+- [ ] README raíz sin promesas de funciones no implementadas.
+
+### Producto y demo
+
+- [ ] Página del proyecto en inglés, con problema, solución y valor.
+- [ ] Video de máximo 3 minutos subido a YouTube o Vimeo.
+- [ ] El video muestra una ejecución completa y el checkpoint humano.
+- [x] El video muestra una persona rechazando algo con un motivo, no solo pulsando “OK” (vídeo demo 01:12–01:14; ver [`HUMAN_JUDGMENT_EVIDENCE.md`](HUMAN_JUDGMENT_EVIDENCE.md)).
+- [ ] El enlace de pruebas funciona sin cuenta y sin clave propia del juez.
+- [ ] El repositorio es público y las instrucciones funcionan.
+- [ ] El Space redesplegado con la UI del agente responde con el índice real.
+
+### Medición y cumplimiento
+
+- [x] Tiempo “antes” calculado con un método explicado (estimación por desglose de pasos, [`TIME_SAVED.md`](TIME_SAVED.md)).
+- [x] Tiempo “después” medido con una ejecución real (329,5 s).
+- [x] Llamadas y tokens por ejecución medidos y adjuntos ([`measurements/`](measurements/)).
+- [x] El equipo confirma que todos los modelos y herramientas usados fueron gratuitos u open-weight, sin planes ni créditos de pago (15 dic).
+- [x] Referencia a `openrouter/openai/gpt-4o-mini` eliminada de la documentación pública (12 dic).
+- [x] El equipo confirma que ningún modelo o servicio de pago se usó en la demo o en una ejecución evaluada (15 dic).
+- [x] Bug de importación de `agent/llm.py` corregido (12 dic).
+- [x] Auditoría formal de sesgos documentada en [`BIAS_AUDIT.md`](BIAS_AUDIT.md).
+- [ ] Privacidad y retención de datos documentadas.
+- [ ] Sin claves, tokens ni perfiles privados en repo, docs, capturas o video.
+- [ ] Envío realizado antes del 18 de diciembre de 2026, 17:00 CET.
 
 ---
 
